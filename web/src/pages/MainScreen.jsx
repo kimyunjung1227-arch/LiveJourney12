@@ -16,7 +16,8 @@ import { useNotifications } from '../hooks/useNotifications';
  */
 function MainScreen() {
   const navigate = useNavigate();
-  const { posts, loading, loadingMore, hasMore, loadMore, removePost } = useHomeFeed('all');
+  const { posts, loading, loadingMore, hasMore, loadMore, removePost, newPostCount, showPendingNew } =
+    useHomeFeed('all');
   const { state, toggleLike, toggleSave } = useReactions(posts);
   const { notifications } = useNotifications({ limit: 30 });
   const unreadCount = notifications.filter((n) => !n.is_read).length;
@@ -149,6 +150,36 @@ function MainScreen() {
           </button>
         </div>
       </header>
+
+      {/* 스크롤 중 새로 올라온 사진 알림 — 누르면 맨 위로 합쳐서 보여줌 */}
+      {newPostCount > 0 && (
+        <button
+          type="button"
+          onClick={showPendingNew}
+          style={{
+            position: 'fixed',
+            top: 'calc(env(safe-area-inset-top, 0px) + 66px)',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 40,
+            minHeight: 0,
+            height: 34,
+            padding: '0 14px',
+            borderRadius: 999,
+            border: 'none',
+            background: LJ.key,
+            color: '#fff',
+            fontFamily: LJ.fontStack,
+            fontSize: 13,
+            fontWeight: 600,
+            boxShadow: '0 4px 14px rgba(15, 23, 42, 0.18)',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          ↑ 새 사진 {newPostCount > 99 ? '99+' : newPostCount}개
+        </button>
+      )}
 
       {/* 피드 */}
       {loading && posts.length === 0 ? (

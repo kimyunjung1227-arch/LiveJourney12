@@ -162,6 +162,92 @@ export function useHomeFeed(selectedCategory = 'all') {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCategory]);
 
+  // 실시간 반영 — 다른 사용자가 올린 게시물을 새로고침 없이 피드에 붙인다.
+  // - 화면 상단을 보고 있으면 즉시 맨 위에 삽입
+  // - 아래로 스크롤 중이면 화면이 튀지 않게 대기열에 쌓고 "새 사진" 버튼으로 노출
+  const [pendingNew, setPendingNew] = useState([]);
+  const postsRef = useRef(posts);
+  postsRef.current = posts;
+  const pendingRef = useRef(pendingNew);
+  pendingRef.current = pendingNew;
+  useEffect(() => {
+    setPendingNew([]);
+    const upsertIncoming = (row) => {
+      const p = normalizePostRow(row);
+      if (!p?.cover_url) return; // 미디어 없는 글은 피드 비노출 (fetchPage와 동일 규칙)
+      if (selectedCategory !== 'all' && p.category !== selectedCategory) return;
+      const created = p.created_at ? new Date(p.created_at).getTime() : Date.now();
+      if (Date.now() - created > FEED_WINDOW_HOURS * 3_600_000) return;
+      const scored = { ...p, hot_score: computeHotScore(p, Date.now()) };
+
+      const sameId = (x) => String(x.id) === String(p.id);
+      // 이미 피드에 있는 글이면 내용만 갱신 (작성자 글 수는 유지)
+      if (postsRef.current.some(sameId)) {
+        setPosts((prev) =>
+          prev.map((x) =>
+            sameId(x)
+              ? { ...x, ...scored, author: { ...scored.author, post_count: x.author?.post_count } }
+              : x,
+          ),
+        );
+        return;
+      }
+      if (pendingRef.current.some(sameId)) {
+        setPendingNew((prev) => prev.map((x) => (sameId(x) ? scored : x)));
+        return;
+      }
+
+      const nearTop = typeof window === 'undefined' || window.scrollY < 120;
+      if (nearTop) {
+        setPosts((prev) =>
+          prev.some((x) => String(x.id) === String(p.id)) ? prev : [scored, ...prev],
+        );
+      } else {
+        setPendingNew((prev) =>
+          prev.some((x) => String(x.id) === String(p.id)) ? prev : [scored, ...prev],
+        );
+      }
+    };
+
+    const channel = supabase
+      .channel(`home-feed:${selectedCategory}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'posts' }, (payload) =>
+        upsertIncoming(payload?.new),
+      )
+      // 업로드 직후 이미지가 UPDATE로 채워지는 경우도 커버
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'posts' }, (payload) =>
+        upsertIncoming(payload?.new),
+      )
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'posts' }, (payload) => {
+        const id = payload?.old?.id;
+        if (!id) return;
+        setPosts((prev) => prev.filter((p) => String(p.id) !== String(id)));
+        setPendingNew((prev) => prev.filter((p) => String(p.id) !== String(id)));
+      })
+      .subscribe();
+
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+      } catch {
+        // ignore
+      }
+    };
+  }, [selectedCategory]);
+
+  // "새 사진 N개" 버튼 — 대기열을 맨 위에 합치고 상단으로 이동
+  const showPendingNew = useCallback(() => {
+    const pending = pendingRef.current;
+    if (pending.length > 0) {
+      setPosts((prev) => {
+        const ids = new Set(prev.map((x) => String(x.id)));
+        return [...pending.filter((x) => !ids.has(String(x.id))), ...prev];
+      });
+    }
+    setPendingNew([]);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const loadMore = useCallback(() => {
     if (!loadingMore && hasMore && !loading) {
       fetchPage({ reset: false });
@@ -183,6 +269,8 @@ export function useHomeFeed(selectedCategory = 'all') {
     refresh: () => fetchPage({ reset: true }),
     loadMore,
     removePost,
+    newPostCount: pendingNew.length,
+    showPendingNew,
   };
 }
 
