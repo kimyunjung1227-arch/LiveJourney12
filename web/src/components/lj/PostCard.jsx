@@ -38,8 +38,8 @@ const BODY_PREVIEW_LINES = 4;
 export function PostCard({
   post,
   reactionState,
-  // 폰 한 화면에 카드가 잘리지 않게: 가로폭·화면높이에 비례하되 상한 400px
-  photoHeight = 'min(92vw, 50dvh, 400px)',
+  // 폰 한 화면에 카드가 잘리지 않게: 가로폭·화면높이에 비례하되 상한 320px (가로:세로 ≈ 4:3)
+  photoHeight = 'min(75vw, 40dvh, 320px)',
   onToggleLike,
   onToggleSave,
   onDeleted,
