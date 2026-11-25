@@ -38,7 +38,8 @@ const BODY_PREVIEW_LINES = 4;
 export function PostCard({
   post,
   reactionState,
-  photoHeight = 427,
+  // 폰 한 화면에 카드가 잘리지 않게: 가로폭·화면높이에 비례하되 상한 400px
+  photoHeight = 'min(92vw, 50dvh, 400px)',
   onToggleLike,
   onToggleSave,
   onDeleted,
@@ -229,15 +230,15 @@ export function PostCard({
         </div>
       )}
 
-      {/* 사진 (세로 크게 + 가로 약간 좁혀 한 구역 안에 담긴 느낌) */}
-      <div style={{ position: 'relative', margin: '0 8px' }}>
+      {/* 사진 — 카드 좌우 패딩을 상쇄해 화면 가로 꽉 차게 */}
+      <div style={{ position: 'relative', margin: '0 -18px' }}>
         <PhotoCarousel
           media={mediaList}
           photos={photosList}
           height={photoHeight}
           alt={post.place_name}
           priority={priority}
-          radius={6}
+          radius={0}
           onPhotoClick={(i) => {
             // i는 통합 미디어 인덱스 → 사진 뷰어는 사진만 받으므로 사진 인덱스로 환산
             const url = mediaList[i]?.url;
