@@ -153,11 +153,12 @@ const fetchCommentsForPostFallback = async (pid, viewerUserId = null) => {
       try {
         const { data: postRows, error: postErr } = await supabase
           .from('posts')
-          .select('user_id')
+          .select('user_id, post_type:exif_data->>post_type')
           .in('user_id', authorIds);
         if (!postErr && Array.isArray(postRows)) {
           postRows.forEach((r) => {
             const id = r?.user_id ? String(r.user_id) : '';
+            if (r?.post_type === 'text') return; // 글 게시물은 사진 수에서 제외
             if (id) postCounts.set(id, (postCounts.get(id) || 0) + 1);
           });
         }

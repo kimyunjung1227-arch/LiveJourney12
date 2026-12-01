@@ -308,7 +308,9 @@ async function enrichWithAuthorPostCount(rows) {
         const { count } = await supabase
           .from('posts')
           .select('id', { count: 'exact', head: true })
-          .eq('user_id', id);
+          .eq('user_id', id)
+          // 글 게시물은 사진 수에서 제외 (post_type 이 없거나 'text' 가 아닌 것만)
+          .or('exif_data->>post_type.is.null,exif_data->>post_type.neq.text');
         return [id, count ?? 0];
       } catch (_) {
         return [id, 0];
