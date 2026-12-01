@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { IconSearch, IconBell } from '@tabler/icons-react';
+import { IconSearch, IconBell, IconPencil } from '@tabler/icons-react';
 import BottomNavigation from '../components/BottomNavigation';
 import { LJ } from '../components/lj/tokens';
 import EmptyState from '../components/lj/EmptyState';
@@ -235,8 +235,46 @@ function MainScreen() {
         </div>
       )}
 
+      {/* 글쓰기 — 흰색 알약형 보조 버튼. 하늘색 원형 📷(사진 인증)과 모양·색·글자로 구분 */}
+      <WriteFab onClick={() => navigate('/write')} />
+
       <BottomNavigation />
     </div>
+  );
+}
+
+function WriteFab({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="글쓰기"
+      style={{
+        position: 'fixed',
+        // 앱 폭(최대 414px) 기준 오른쪽 끝, 하단 탭(58px) 바로 위
+        right: 'max(16px, calc(50% - 207px + 16px))',
+        bottom: 'calc(58px + env(safe-area-inset-bottom, 0px) + 14px)',
+        zIndex: 40,
+        minHeight: 0,
+        height: 40,
+        padding: '0 15px 0 12px',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
+        borderRadius: 999,
+        border: `1px solid ${LJ.borderLight}`,
+        background: '#fff',
+        color: LJ.textPrimary,
+        fontFamily: LJ.fontStack,
+        fontSize: 14,
+        fontWeight: 600,
+        boxShadow: '0 4px 14px rgba(15, 23, 42, 0.10)',
+        cursor: 'pointer',
+      }}
+    >
+      <IconPencil size={17} stroke={2} color={LJ.textSecondary} />
+      글쓰기
+    </button>
   );
 }
 
