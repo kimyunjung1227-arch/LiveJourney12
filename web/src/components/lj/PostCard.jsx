@@ -194,7 +194,8 @@ export function PostCard({
     />
   );
 
-  // ── 글 게시물: 사진 없이 작성자 → 제목 → 본문 → #태그 → 반응 ──
+  // ── 글 게시물: 사진 카드와 같은 흐름 — (장소·시간) → 제목 → 본문 → #태그 → 작성자 → 반응 ──
+  // 내용을 먼저 읽히게 하고, 작성자는 사진 카드처럼 내용 아래에 둔다.
   if (post.is_text_post) {
     const ago = formatRelative(post.created_at);
     const agoLabel = ago && ago !== '방금' ? `${ago} 전` : ago;
@@ -203,105 +204,51 @@ export function PostCard({
       <article
         style={{
           background: LJ.bgCard,
-          padding: '16px 18px 12px',
+          padding: '14px 18px 12px',
           fontFamily: LJ.fontStack,
           color: LJ.textPrimary,
         }}
       >
-        {/* 작성자 행 — 아바타 | 이름(N) / 카테고리 · 장소 · 시간 | ⋮ */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-          <Avatar nickname={author.nickname} avatarUrl={author.avatar_url} size={40} onClick={goAuthor} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, minWidth: 0 }}>
-              <button
-                type="button"
-                onClick={goAuthor}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  padding: 0,
-                  minHeight: 0,
-                  cursor: 'pointer',
-                  fontFamily: LJ.fontStack,
-                  fontSize: 15,
-                  fontWeight: 700,
-                  color: LJ.textPrimary,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {author.nickname || '작성자'}
-              </button>
-              {typeof author.post_count === 'number' && author.post_count > 0 && (
-                <span style={{ fontSize: 12.5, color: LJ.textTertiary, whiteSpace: 'nowrap' }}>
-                  (게시물 {author.post_count})
-                </span>
-              )}
-            </div>
-            <div
+        {/* 상단: 장소(좌) + 시간(우) — 사진 카드의 위치 헤더와 같은 자리 */}
+        {metaPlace && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              marginBottom: 8,
+            }}
+          >
+            <button
+              type="button"
+              onClick={post.place_name ? goPlace : undefined}
               style={{
-                display: 'flex',
+                display: 'inline-flex',
                 alignItems: 'center',
-                gap: 5,
-                marginTop: 4,
-                fontSize: 12.5,
-                color: LJ.textSecondary,
+                gap: 3,
                 minWidth: 0,
+                minHeight: 0,
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                cursor: post.place_name ? 'pointer' : 'default',
+                fontFamily: LJ.fontStack,
+                fontSize: 13,
+                fontWeight: 600,
+                color: LJ.textSecondary,
               }}
             >
-              {categoryText && (
-                <span
-                  style={{
-                    flexShrink: 0,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    color: LJ.keyTextDark,
-                    background: LJ.keyBgLight,
-                    padding: '3px 7px',
-                    borderRadius: 6,
-                    lineHeight: 1.2,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {categoryText}
-                </span>
-              )}
-              {metaPlace && (
-                <>
-                  {categoryText && <span style={{ color: LJ.textTertiary }}>·</span>}
-                  <button
-                    type="button"
-                    onClick={post.place_name ? goPlace : undefined}
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      padding: 0,
-                      minHeight: 0,
-                      cursor: post.place_name ? 'pointer' : 'default',
-                      fontFamily: LJ.fontStack,
-                      fontSize: 12.5,
-                      color: LJ.textSecondary,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      minWidth: 0,
-                    }}
-                  >
-                    {metaPlace}
-                  </button>
-                </>
-              )}
-              {agoLabel && (
-                <>
-                  {(categoryText || metaPlace) && <span style={{ color: LJ.textTertiary }}>·</span>}
-                  <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{agoLabel}</span>
-                </>
-              )}
-            </div>
+              <IconMapPin size={14} stroke={2} color={LJ.key} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {metaPlace}
+              </span>
+            </button>
+            {agoLabel && (
+              <span style={{ flexShrink: 0, fontSize: 12.5, color: LJ.textTertiary }}>{agoLabel}</span>
+            )}
           </div>
-          <div style={{ flexShrink: 0, marginTop: -4 }}>{moreMenu}</div>
-        </div>
+        )}
 
         {/* 제목 */}
         {post.title && (
@@ -323,7 +270,6 @@ export function PostCard({
               color: LJ.textPrimary,
               letterSpacing: -0.3,
               lineHeight: 1.4,
-              margin: '14px 0 0',
               wordBreak: 'break-word',
             }}
           >
@@ -341,7 +287,7 @@ export function PostCard({
               display: 'flex',
               flexWrap: 'wrap',
               gap: '2px 8px',
-              marginTop: 10,
+              marginTop: 8,
               fontSize: 13.5,
               fontWeight: 600,
               color: LJ.textSecondary,
@@ -353,8 +299,81 @@ export function PostCard({
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12 }}>
-          {reactionButtons}
+        {/* 작성자 행 — 사진 카드와 동일: 아바타 | 이름(N) · 시간 | 카테고리(우) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+          <Avatar nickname={author.nickname} avatarUrl={author.avatar_url} size={28} onClick={goAuthor} />
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              flex: 1,
+              minWidth: 0,
+              fontSize: 12,
+              color: LJ.textSecondary,
+            }}
+          >
+            <button
+              type="button"
+              onClick={goAuthor}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                padding: 0,
+                minHeight: 0,
+                cursor: 'pointer',
+                fontFamily: LJ.fontStack,
+                fontSize: 13,
+                fontWeight: 600,
+                color: LJ.textPrimary,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {author.nickname || '작성자'}
+            </button>
+            {typeof author.post_count === 'number' && author.post_count > 0 && (
+              <span style={{ fontSize: 12, color: LJ.textTertiary }}>({author.post_count})</span>
+            )}
+            {/* 장소가 없으면 시간은 여기 */}
+            {!metaPlace && agoLabel && (
+              <span style={{ fontSize: 12, color: LJ.textTertiary, whiteSpace: 'nowrap' }}>
+                · {agoLabel}
+              </span>
+            )}
+          </div>
+          {categoryText && (
+            <span
+              style={{
+                flexShrink: 0,
+                marginLeft: 'auto',
+                fontSize: 11.5,
+                fontWeight: 600,
+                color: LJ.textSecondary,
+                background: LJ.bgSurface,
+                padding: '4px 9px',
+                borderRadius: 999,
+                lineHeight: 1,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {categoryText}
+            </span>
+          )}
+        </div>
+
+        {/* 반응 줄 — 사진 카드와 동일 */}
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginTop: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>{reactionButtons}</div>
+          <div style={{ display: 'flex', alignItems: 'center' }}>{moreMenu}</div>
         </div>
 
         {showReport && <ReportModal postId={post.id} onClose={() => setShowReport(false)} />}
