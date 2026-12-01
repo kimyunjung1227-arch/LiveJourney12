@@ -177,7 +177,7 @@ function MainScreen() {
             whiteSpace: 'nowrap',
           }}
         >
-          ↑ 새 사진 {newPostCount > 99 ? '99+' : newPostCount}개
+          ↑ 새 게시물 {newPostCount > 99 ? '99+' : newPostCount}개
         </button>
       )}
 

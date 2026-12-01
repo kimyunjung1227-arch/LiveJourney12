@@ -463,6 +463,23 @@ function PostDetailScreen() {
           </div>
         )}
 
+        {/* 제목 */}
+        {post.title && (
+          <h2
+            style={{
+              margin: '14px 0 0',
+              fontSize: 18,
+              fontWeight: 700,
+              lineHeight: 1.4,
+              letterSpacing: -0.3,
+              color: LJ.textPrimary,
+              wordBreak: 'break-word',
+            }}
+          >
+            {post.title}
+          </h2>
+        )}
+
         {/* 본문 */}
         {post.body && (
           <p style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6, color: LJ.textPrimary }}>

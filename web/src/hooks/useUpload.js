@@ -97,16 +97,22 @@ export function useUpload() {
       mode,
       accuracy,
       exif,
+      postType,
     }) => {
       if (!user) throw new Error('로그인이 필요해요');
+      // 글 게시물은 사진 없이 제목+본문만 올린다
+      const isTextPost = postType === 'text';
       const fileList = Array.isArray(files) && files.length > 0 ? files : file ? [file] : [];
-      if (fileList.length === 0) throw new Error('파일이 없어요');
+      if (!isTextPost && fileList.length === 0) throw new Error('파일이 없어요');
+      if (isTextPost && !(typeof title === 'string' && title.trim())) throw new Error('제목을 입력해 주세요');
 
       setIsUploading(true);
       setError(null);
       try {
         // 1) Storage 병렬 업로드 (한 게시물 묶음)
-        const urls = await Promise.all(fileList.map((f) => uploadOneFile(f, user.id)));
+        const urls = isTextPost
+          ? []
+          : await Promise.all(fileList.map((f) => uploadOneFile(f, user.id)));
         const isVideo = (mode || '') === 'video';
         const imageUrls = isVideo ? [] : urls;
         const videoUrls = isVideo ? urls : [];
@@ -137,13 +143,15 @@ export function useUpload() {
           photoDate: capturedIso,
           // 제목은 posts 스키마 변경 없이 exif_data 에 저장 (홈 카드에서 노출)
           title: cleanTitle,
+          // 'text' = 글 게시물 (피드에서 사진 없이 글 카드로 노출)
+          post_type: isTextPost ? 'text' : 'media',
           lat: lat ?? null,
           lng: lng ?? null,
           map_pin: hasCoords ? { lat: Number(lat), lng: Number(lng) } : null,
           gps_accuracy_m: Number.isFinite(Number(accuracy)) ? Number(accuracy) : null,
           source,
           mode,
-          uploaded_via: 'lj-camera-flow-v2',
+          uploaded_via: isTextPost ? 'lj-text-write-v1' : 'lj-camera-flow-v2',
           tags: exif && typeof exif === 'object' ? exif : null,
           photo_count: fileList.length,
         };

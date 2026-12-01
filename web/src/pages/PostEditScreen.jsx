@@ -92,6 +92,12 @@ function PostEditScreen() {
           ...videos.map((url) => ({ key: nextMediaKey(), url, mode: 'video', file: null })),
         ];
 
+        // 사진·영상이 없는 글 게시물은 글쓰기 화면에서 수정 (제목+본문 편집)
+        if (loaded.length === 0) {
+          navigate(`/write?edit=${encodeURIComponent(pid)}`, { replace: true });
+          return;
+        }
+
         setMedias(loaded);
         setTagGroups(splitTagsIntoGroups(fresh.tags));
         setBody(fresh.note || fresh.content || '');

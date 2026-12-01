@@ -32,6 +32,14 @@ function tierRank(post) {
   return TIER_RANK[getFreshnessTier(post.created_at)] ?? 3;
 }
 
+// 피드 노출 대상: 사진/영상이 있는 게시물, 또는 제목·본문이 있는 글 게시물.
+// (표식 없이 미디어만 빠진 예전 잡글은 계속 제외)
+function isFeedVisible(p) {
+  if (!p) return false;
+  if (p.cover_url) return true;
+  return !!p.is_text_post && !!(p.title || p.body);
+}
+
 const SELECT_COLUMNS = `
   id,
   user_id,
@@ -58,7 +66,7 @@ const SELECT_COLUMNS = `
 
 /**
  * 홈 피드 — 실제 Supabase posts 테이블에서 가져온다.
- * - 사진 없는(content만 있는) 게시물은 노출하지 않음 (Live Journey는 사진이 정보)
+ * - 사진·영상 게시물 + 글 게시물(exif_data.post_type='text') 노출. 표식 없는 미디어 없는 글은 제외
  * - PostCard가 기대하는 형태로 normalizePostRow 매핑
  * - 페이지네이션: created_at desc 커서
  */
@@ -108,7 +116,7 @@ export function useHomeFeed(selectedCategory = 'all') {
 
         const normalized = raw
           .map(normalizePostRow)
-          .filter((p) => !!p.cover_url); // 사진 또는 영상이 있어야 노출 (미디어 없는 글 제외)
+          .filter(isFeedVisible); // 사진·영상 게시물 + 글 게시물만 노출
 
         // 카테고리 필터링 (클라 사이드, normalized.category는 lj_category id로 매핑됨)
         const filtered =
@@ -174,7 +182,7 @@ export function useHomeFeed(selectedCategory = 'all') {
     setPendingNew([]);
     const upsertIncoming = (row) => {
       const p = normalizePostRow(row);
-      if (!p?.cover_url) return; // 미디어 없는 글은 피드 비노출 (fetchPage와 동일 규칙)
+      if (!isFeedVisible(p)) return; // fetchPage와 동일 규칙
       if (selectedCategory !== 'all' && p.category !== selectedCategory) return;
       const created = p.created_at ? new Date(p.created_at).getTime() : Date.now();
       if (Date.now() - created > FEED_WINDOW_HOURS * 3_600_000) return;

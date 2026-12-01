@@ -282,6 +282,8 @@ function CameraScreen() {
         answerQuestion={answerTo ? answerQuestion : null}
         onClose={close}
         onOpenGallery={openGallery}
+        // 답변 모드는 사진 인증이 필요해 글쓰기 진입을 숨긴다
+        onWrite={answerTo ? null : () => navigate('/write', { replace: true })}
         onCapturedPhoto={(blob) => {
           const now = new Date();
           handoffAndGo({
@@ -536,7 +538,7 @@ function DarkFrame({ children, onClose }) {
 }
 
 /* -------------------- 카메라 뷰 -------------------- */
-function CameraView({ cam, onClose, onOpenGallery, onCapturedPhoto, onCapturedVideo, answerQuestion }) {
+function CameraView({ cam, onClose, onOpenGallery, onWrite, onCapturedPhoto, onCapturedVideo, answerQuestion }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -778,7 +780,7 @@ function CameraView({ cam, onClose, onOpenGallery, onCapturedPhoto, onCapturedVi
         }}
       >
         {/* 모드 토글 */}
-        <ModeToggle mode={cam.mode} onChange={cam.setMode} disabled={cam.isRecording} />
+        <ModeToggle mode={cam.mode} onChange={cam.setMode} onWrite={onWrite} disabled={cam.isRecording} />
 
         {/* 컨트롤 행 — [갤러리] [셔터] [카메라 전환], 좌우 자리 폭을 같게 두어 셔터가 정중앙 */}
         <div
@@ -949,7 +951,7 @@ function Pill({ children, background = OVERLAY, style }) {
   );
 }
 
-function ModeToggle({ mode, onChange, disabled }) {
+function ModeToggle({ mode, onChange, onWrite, disabled }) {
   return (
     <div
       style={{
@@ -965,13 +967,19 @@ function ModeToggle({ mode, onChange, disabled }) {
       {[
         { id: 'photo', label: '사진' },
         { id: 'video', label: '영상' },
+        // 글 — 사진 없이 제목+본문 게시물 작성 화면으로 이동
+        ...(onWrite ? [{ id: 'text', label: '글' }] : []),
       ].map((m) => {
         const active = mode === m.id;
         return (
           <button
             key={m.id}
             type="button"
-            onClick={() => !disabled && onChange(m.id)}
+            onClick={() => {
+              if (disabled) return;
+              if (m.id === 'text') onWrite?.();
+              else onChange(m.id);
+            }}
             disabled={disabled}
             style={{
               padding: '5px 14px',

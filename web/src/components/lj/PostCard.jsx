@@ -12,6 +12,7 @@ import {
   LJ,
   categoryLabel,
   formatExifTime,
+  formatRelative,
   pickWeatherDisplay,
 } from './tokens';
 import MoreMenuDropdown from './MoreMenuDropdown';
@@ -141,6 +142,225 @@ export function PostCard({
     e.stopPropagation();
     navigate(`/post/${post.id}`);
   };
+
+  // 반응 줄(좋아요·댓글·저장) — 사진 카드/글 카드 공용
+  const reactionButtons = (
+    <>
+      <ReactionButton
+        active={liked}
+        icon={
+          <LikeHeart
+            liked={liked}
+            anim={likeAnim}
+            size={19}
+            colorOff={LJ.textSecondary}
+            colorOn={LJ.key}
+          />
+        }
+        count={likeCount}
+        onClick={handleLike}
+        ariaLabel={liked ? '좋아요 취소' : '좋아요'}
+      />
+      <ReactionButton
+        active={false}
+        iconOff={<IconMessageCircle size={19} stroke={2} />}
+        iconOn={<IconMessageCircle size={19} stroke={2} />}
+        count={commentCount}
+        onClick={goPostDetail}
+        ariaLabel="댓글"
+      />
+      <ReactionButton
+        active={saved}
+        iconOff={<IconBookmark size={19} stroke={2} />}
+        iconOn={<IconBookmarkFilled size={19} />}
+        count={null}
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleSave?.(post.id);
+        }}
+        ariaLabel="저장"
+      />
+    </>
+  );
+
+  const moreMenu = (
+    <MoreMenuDropdown
+      postId={post.id}
+      isAuthor={isAuthor}
+      onShare={handleShare}
+      onReport={handleReport}
+      onEdit={handleEdit}
+      onDelete={handleDelete}
+    />
+  );
+
+  // ── 글 게시물: 사진 없이 작성자 → 제목 → 본문 → #태그 → 반응 ──
+  if (post.is_text_post) {
+    const ago = formatRelative(post.created_at);
+    const agoLabel = ago && ago !== '방금' ? `${ago} 전` : ago;
+    const metaPlace = post.place_name || regionRaw || '';
+    return (
+      <article
+        style={{
+          background: LJ.bgCard,
+          padding: '16px 18px 12px',
+          fontFamily: LJ.fontStack,
+          color: LJ.textPrimary,
+        }}
+      >
+        {/* 작성자 행 — 아바타 | 이름(N) / 카테고리 · 장소 · 시간 | ⋮ */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+          <Avatar nickname={author.nickname} avatarUrl={author.avatar_url} size={40} onClick={goAuthor} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 5, minWidth: 0 }}>
+              <button
+                type="button"
+                onClick={goAuthor}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  minHeight: 0,
+                  cursor: 'pointer',
+                  fontFamily: LJ.fontStack,
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: LJ.textPrimary,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {author.nickname || '작성자'}
+              </button>
+              {typeof author.post_count === 'number' && author.post_count > 0 && (
+                <span style={{ fontSize: 12.5, color: LJ.textTertiary, whiteSpace: 'nowrap' }}>
+                  (게시물 {author.post_count})
+                </span>
+              )}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                marginTop: 4,
+                fontSize: 12.5,
+                color: LJ.textSecondary,
+                minWidth: 0,
+              }}
+            >
+              {categoryText && (
+                <span
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    color: LJ.keyTextDark,
+                    background: LJ.keyBgLight,
+                    padding: '3px 7px',
+                    borderRadius: 6,
+                    lineHeight: 1.2,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {categoryText}
+                </span>
+              )}
+              {metaPlace && (
+                <>
+                  {categoryText && <span style={{ color: LJ.textTertiary }}>·</span>}
+                  <button
+                    type="button"
+                    onClick={post.place_name ? goPlace : undefined}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      minHeight: 0,
+                      cursor: post.place_name ? 'pointer' : 'default',
+                      fontFamily: LJ.fontStack,
+                      fontSize: 12.5,
+                      color: LJ.textSecondary,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      minWidth: 0,
+                    }}
+                  >
+                    {metaPlace}
+                  </button>
+                </>
+              )}
+              {agoLabel && (
+                <>
+                  {(categoryText || metaPlace) && <span style={{ color: LJ.textTertiary }}>·</span>}
+                  <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>{agoLabel}</span>
+                </>
+              )}
+            </div>
+          </div>
+          <div style={{ flexShrink: 0, marginTop: -4 }}>{moreMenu}</div>
+        </div>
+
+        {/* 제목 */}
+        {post.title && (
+          <button
+            type="button"
+            onClick={goPostDetail}
+            style={{
+              display: 'block',
+              width: '100%',
+              minHeight: 0,
+              textAlign: 'left',
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              fontFamily: LJ.fontStack,
+              fontSize: 17,
+              fontWeight: 700,
+              color: LJ.textPrimary,
+              letterSpacing: -0.3,
+              lineHeight: 1.4,
+              margin: '14px 0 0',
+              wordBreak: 'break-word',
+            }}
+          >
+            {post.title}
+          </button>
+        )}
+
+        {/* 본문 (2줄 클램프) */}
+        {post.body && <ClampedBody text={post.body} lines={2} />}
+
+        {/* #태그 — 글 게시물은 텍스트형 해시태그 */}
+        {Array.isArray(post.tags) && post.tags.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '2px 8px',
+              marginTop: 10,
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: LJ.textSecondary,
+            }}
+          >
+            {post.tags.map((t) => (
+              <span key={t}>#{typeof t === 'string' ? t.replace(/^#+/, '') : t}</span>
+            ))}
+          </div>
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12 }}>
+          {reactionButtons}
+        </div>
+
+        {showReport && <ReportModal postId={post.id} onClose={() => setShowReport(false)} />}
+      </article>
+    );
+  }
 
   return (
     <article
@@ -375,52 +595,8 @@ export function PostCard({
           marginTop: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <ReactionButton
-            active={liked}
-            icon={
-              <LikeHeart
-                liked={liked}
-                anim={likeAnim}
-                size={19}
-                colorOff={LJ.textSecondary}
-                colorOn={LJ.key}
-              />
-            }
-            count={likeCount}
-            onClick={handleLike}
-            ariaLabel={liked ? '좋아요 취소' : '좋아요'}
-          />
-          <ReactionButton
-            active={false}
-            iconOff={<IconMessageCircle size={19} stroke={2} />}
-            iconOn={<IconMessageCircle size={19} stroke={2} />}
-            count={commentCount}
-            onClick={goPostDetail}
-            ariaLabel="댓글"
-          />
-          <ReactionButton
-            active={saved}
-            iconOff={<IconBookmark size={19} stroke={2} />}
-            iconOn={<IconBookmarkFilled size={19} />}
-            count={null}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleSave?.(post.id);
-            }}
-            ariaLabel="저장"
-          />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <MoreMenuDropdown
-            postId={post.id}
-            isAuthor={isAuthor}
-            onShare={handleShare}
-            onReport={handleReport}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-          />
-        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>{reactionButtons}</div>
+        <div style={{ display: 'flex', alignItems: 'center' }}>{moreMenu}</div>
       </div>
 
       {showReport && (
@@ -430,7 +606,7 @@ export function PostCard({
   );
 }
 
-function ClampedBody({ text }) {
+function ClampedBody({ text, lines = BODY_PREVIEW_LINES }) {
   const [expanded, setExpanded] = useState(false);
   const [isOverflow, setIsOverflow] = useState(false);
   const ref = useRef(null);
@@ -467,7 +643,7 @@ function ClampedBody({ text }) {
           lineHeight: 1.6,
           color: LJ.textPrimary,
           display: expanded ? 'block' : '-webkit-box',
-          WebkitLineClamp: expanded ? 'unset' : BODY_PREVIEW_LINES,
+          WebkitLineClamp: expanded ? 'unset' : lines,
           WebkitBoxOrient: 'vertical',
           overflow: expanded ? 'visible' : 'hidden',
           wordBreak: 'break-word',

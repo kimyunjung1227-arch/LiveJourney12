@@ -117,6 +117,7 @@ const FullscreenPhotoScreen = lazyWithRecover(() => import('./pages/FullscreenPh
 const HotplaceScreen = lazyWithRecover(() => import('./pages/HotplaceScreen'))
 const PlaceDetailScreen = lazyWithRecover(() => import('./pages/PlaceDetailScreen'))
 const CameraScreen = lazyWithRecover(() => import('./pages/CameraScreen'))
+const WritePostScreen = lazyWithRecover(() => import('./pages/WritePostScreen'))
 const UploadInfoScreen = lazyWithRecover(() => import('./pages/UploadInfoScreen'))
 const UploadCompleteScreen = lazyWithRecover(() => import('./pages/UploadCompleteScreen'))
 const RegionDetailScreen = lazyWithRecover(() => import('./pages/RegionDetailScreen'))
@@ -213,6 +214,7 @@ function App() {
                 <Route path="/place/:placeId" element={<PlaceDetailScreen />} />
                 <Route path="/photo/:id" element={<FullscreenPhotoScreen />} />
                 <Route path="/camera" element={<CameraScreen />} />
+                <Route path="/write" element={<WritePostScreen />} />
                 <Route path="/magazine" element={<MagazineListScreen />} />
                 <Route path="/magazines" element={<MagazineCollectionScreen />} />
                 <Route

@@ -144,8 +144,15 @@ export function normalizePostRow(row) {
       ? row.exif_data.title
       : null;
 
+  // 글 게시물(사진 없이 제목+본문) — exif_data.post_type 으로 구분.
+  // 예전에 미디어 없이 남은 잡글과 섞이지 않도록 명시 표식이 있는 것만 글 게시물로 본다.
+  const isTextPost =
+    !!row.exif_data && typeof row.exif_data === 'object' && row.exif_data.post_type === 'text';
+
   return {
     id: row.id,
+    post_type: isTextPost ? 'text' : 'media',
+    is_text_post: isTextPost,
     author_id: row.user_id,
     photo_url: photos[0] || null,
     photos,
