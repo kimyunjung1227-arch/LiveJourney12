@@ -1,9 +1,27 @@
 import { supabase } from '../utils/supabaseClient';
+import exifr from 'exifr';
 import { bakeExifOrientation } from '../utils/bakeExifOrientation';
+import { parseExifDateToDate, EXIF_RECENT_CAPTURE_MAX_MS } from '../utils/exifExtractor';
 
 const BUCKET = 'post-images';
 const MAX_EDGE = 1600;
 export const COMMENT_IMAGE_MAX = 4;
+
+/**
+ * 댓글 사진도 게시물과 같은 48시간 기준 — EXIF 촬영 시각이 48시간을 넘긴 사진은 첨부 불가.
+ * 촬영 시각을 읽을 수 없는 사진(스크린샷·메타데이터 제거본 등)은 업로드 화면과 같이 허용한다.
+ */
+export async function isCommentPhotoTooOld(file) {
+  try {
+    const d = await exifr.parse(file, ['DateTimeOriginal', 'CreateDate', 'DateTimeDigitized']);
+    const taken = parseExifDateToDate(d?.DateTimeOriginal ?? d?.CreateDate ?? d?.DateTimeDigitized);
+    if (!taken) return false;
+    const age = Date.now() - taken.getTime();
+    return Number.isFinite(age) && age > EXIF_RECENT_CAPTURE_MAX_MS;
+  } catch (_) {
+    return false;
+  }
+}
 
 /** 긴 변을 MAX_EDGE 이하로 줄여 JPEG 로 재인코딩 (댓글 사진은 원본 화질까지 필요 없음) */
 async function shrinkImage(file) {

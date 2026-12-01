@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { IconX, IconPhoto } from '@tabler/icons-react';
 import { LJ } from './tokens';
-import { COMMENT_IMAGE_MAX } from '../../api/commentImages';
+import { COMMENT_IMAGE_MAX, isCommentPhotoTooOld } from '../../api/commentImages';
 
 /**
  * 하단 고정 댓글 입력창.
@@ -16,9 +16,21 @@ export function CommentInput({ replyingTo, onCancelReply, onSubmit, disabled = f
   const inputRef = useRef(null);
   const fileRef = useRef(null);
 
-  const handlePickFiles = (e) => {
-    const picked = Array.from(e.target.files || []).filter((f) => String(f.type || '').startsWith('image/'));
+  const handlePickFiles = async (e) => {
+    const all = Array.from(e.target.files || []).filter((f) => String(f.type || '').startsWith('image/'));
     e.target.value = '';
+    if (!all.length) return;
+    // 48시간 넘게 지난 사진은 뺀다 — 댓글도 "지금 현장" 정보만
+    const oldFlags = await Promise.all(all.map((f) => isCommentPhotoTooOld(f)));
+    const picked = all.filter((_, i) => !oldFlags[i]);
+    const oldCount = all.length - picked.length;
+    if (oldCount > 0) {
+      alert(
+        all.length === 1
+          ? '찍은 지 48시간이 지난 사진은 댓글에 올릴 수 없어요.'
+          : `찍은 지 48시간이 지난 사진 ${oldCount}장은 제외했어요.`,
+      );
+    }
     if (!picked.length) return;
     setPhotos((prev) => {
       const room = COMMENT_IMAGE_MAX - prev.length;
