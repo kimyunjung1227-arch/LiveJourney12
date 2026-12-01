@@ -35,6 +35,7 @@ function normalizeComment(row) {
     parent_id: row.parent_comment_id || null,
     author_id: row.user_id,
     body: row.content || '',
+    images: Array.isArray(row.images) ? row.images.filter(Boolean) : [],
     like_count: row.likes_count ?? 0,
     liked_by_me: !!row.liked_by_me,
     is_author: row.is_author === true,

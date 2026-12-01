@@ -7,6 +7,7 @@ import {
   IconEdit,
   IconTrash,
 } from '@tabler/icons-react';
+import { useNavigate } from 'react-router-dom';
 import { LJ, formatRelative } from './tokens';
 
 /**
@@ -35,6 +36,11 @@ export function CommentItem({
   const fontSize = isReply ? 12.5 : 13;
   const initial = (author.nickname || '?').slice(0, 1);
 
+  const navigate = useNavigate();
+  const images = Array.isArray(comment.images) ? comment.images.filter(Boolean) : [];
+  const openPhoto = (idx) => {
+    navigate(`/photo/${comment.post_id || 'comment'}`, { state: { photos: images, startIndex: idx } });
+  };
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body || '');
   // 프로필 사진 로드 실패 시 빈 원이 남지 않도록 이니셜로 되돌린다
@@ -49,7 +55,7 @@ export function CommentItem({
   };
   const saveEdit = () => {
     const next = draft.trim();
-    if (next && next !== comment.body) onEdit?.(comment, next);
+    if ((next || images.length) && next !== comment.body) onEdit?.(comment, next);
     setEditing(false);
   };
 
@@ -181,17 +187,57 @@ export function CommentItem({
             </div>
           </div>
         ) : (
-          <p
-            style={{
-              margin: '4px 0 0',
-              fontSize,
-              lineHeight: 1.55,
-              color: LJ.textPrimary,
-              wordBreak: 'break-word',
-            }}
-          >
-            {comment.body}
-          </p>
+          comment.body && (
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize,
+                lineHeight: 1.55,
+                color: LJ.textPrimary,
+                wordBreak: 'break-word',
+                whiteSpace: 'pre-wrap',
+              }}
+            >
+              {comment.body}
+            </p>
+          )
+        )}
+
+        {/* 첨부 사진 — 1장은 크게, 여러 장은 정사각 썸네일 줄 */}
+        {images.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+            {images.map((src, i) => (
+              <button
+                key={src}
+                type="button"
+                onClick={() => openPhoto(i)}
+                aria-label={`댓글 사진 ${i + 1}`}
+                style={{
+                  padding: 0,
+                  minHeight: 0,
+                  minWidth: 0,
+                  border: `1px solid ${LJ.borderLight}`,
+                  borderRadius: 10,
+                  overflow: 'hidden',
+                  background: LJ.bgSurface,
+                  cursor: 'pointer',
+                  display: 'block',
+                  lineHeight: 0,
+                }}
+              >
+                <img
+                  src={src}
+                  alt=""
+                  loading="lazy"
+                  style={
+                    images.length === 1
+                      ? { display: 'block', maxWidth: isReply ? 180 : 220, maxHeight: 260, width: 'auto', height: 'auto', objectFit: 'cover' }
+                      : { display: 'block', width: isReply ? 72 : 84, height: isReply ? 72 : 84, objectFit: 'cover' }
+                  }
+                />
+              </button>
+            ))}
+          </div>
         )}
 
         {/* 액션: 답글 + 좋아요 */}

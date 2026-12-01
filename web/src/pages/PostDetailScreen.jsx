@@ -26,6 +26,8 @@ import { useFollow } from '../hooks/useFollow';
 import { isFollowingSupabase } from '../api/socialSupabase';
 import { deletePostSupabase } from '../api/postsSupabase';
 import { supabase } from '../utils/supabaseClient';
+import { logger } from '../utils/logger';
+import { uploadCommentImages } from '../api/commentImages';
 import WeatherIcon from '../components/WeatherIcon';
 
 /**
@@ -136,7 +138,12 @@ function PostDetailScreen() {
     navigate(`/photo/${post.id}`, { state: { photos, startIndex: 0 } });
   };
 
-  const handleSubmitComment = async ({ body, parent_id }) => {
+  const handleSubmitComment = async ({ body, parent_id, files = [], previewUrls = [] }) => {
+    const hasPhotos = Array.isArray(files) && files.length > 0;
+    if (hasPhotos && !user) {
+      alert('로그인 후 사진을 올릴 수 있어요.');
+      return;
+    }
     // 내 댓글도 가입 계정 이름이 아니라 프로필에서 설정한 이름/사진으로 표시
     const myNickname =
       (typeof user?.username === 'string' && user.username.trim()) ||
@@ -156,6 +163,7 @@ function PostDetailScreen() {
         avatar_url: myAvatar,
       },
       body,
+      images: hasPhotos ? previewUrls : [],
       like_count: 0,
       created_at: new Date().toISOString(),
     };
@@ -164,22 +172,34 @@ function PostDetailScreen() {
 
     if (!user) return; // 비로그인은 낙관적 표시만
     try {
-      await supabase.from('post_comments').insert({
+      // 댓글 사진은 Storage 에만 올리고 post_comments.images 에 URL 저장 — posts 행을 만들지 않아
+      // 작성자의 게시물/사진 카운트에 잡히지 않는다.
+      const images = hasPhotos ? await uploadCommentImages(files, user.id) : [];
+      const row = {
         post_id: post.id,
         parent_comment_id: parent_id,
         user_id: user.id,
         username: optimistic.author.nickname,
         avatar_url: optimistic.author.avatar_url,
-        content: body,
-      });
-    } catch (_) {
-      // 실패해도 UI 유지 (개발 편의)
+        content: body || '',
+      };
+      if (images.length) row.images = images;
+      const { error } = await supabase.from('post_comments').insert(row);
+      if (error) throw error;
+    } catch (err) {
+      // 글 댓글은 실패해도 UI 유지(기존 동작). 사진 댓글은 올라가지 않았으니 되돌리고 알린다.
+      if (hasPhotos) {
+        removeCommentLocal(optimistic.id);
+        logger.warn('사진 댓글 등록 실패:', err?.message || err);
+        alert('사진 댓글을 올리지 못했어요. 잠시 후 다시 시도해 주세요.');
+      }
     }
   };
 
   const handleEditComment = async (comment, nextBody) => {
     const body = (nextBody || '').trim();
-    if (!body || body === comment.body) return;
+    const hasImages = Array.isArray(comment.images) && comment.images.length > 0;
+    if ((!body && !hasImages) || body === comment.body) return;
     updateCommentLocal(comment.id, body); // 낙관적
     if (!user) return;
     try {
