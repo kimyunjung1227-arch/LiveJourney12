@@ -78,6 +78,9 @@ function WritePostScreen() {
   const [locSearching, setLocSearching] = useState(false);
   const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const bodyRef = useRef(null);
+  // 위치 검색을 처음 입력할 때 한 번만 화면을 내려 결과가 보이게 한다 (이후엔 사용자 조작에 맡김)
+  const locSectionRef = useRef(null);
+  const locAutoScrolledRef = useRef(false);
 
   // 수정 모드 — 기존 글 불러와 폼 채우기
   useEffect(() => {
@@ -210,6 +213,15 @@ function WritePostScreen() {
       cancelled = true;
       window.clearTimeout(t);
     };
+  }, [locQuery]);
+
+  useEffect(() => {
+    if (locAutoScrolledRef.current || !locQuery.trim()) return;
+    locAutoScrolledRef.current = true;
+    // 모바일 키보드가 올라오는 시간을 조금 기다린 뒤 이동
+    window.setTimeout(() => {
+      locSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 250);
   }, [locQuery]);
 
   const selectLocResult = (r) => {
@@ -537,7 +549,7 @@ function WritePostScreen() {
         </div>
 
         {/* 위치 (선택) */}
-        <div style={{ marginTop: 12 }}>
+        <div ref={locSectionRef} style={{ marginTop: 12, scrollMarginTop: 68 }}>
           {loc ? (
             <div
               style={{
