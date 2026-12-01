@@ -8,6 +8,7 @@ const PAGE_SIZE = 20;
 // 실시간성이 핵심 가치 — 업로드 후 48시간이 지난 게시물은 피드에서 내린다.
 // (created_at desc 로 가져온 뒤 핫스코어로 정렬, 커서가 cutoff 이전이면 페이징 종료)
 const FEED_WINDOW_HOURS = 48;
+const FEED_TIMEOUT_MS = 12000;
 
 // 핫스코어 = (인기 + 1) / (경과시간 + 2)^중력
 // - 인기(좋아요 + 댓글*2)가 높을수록 위로
@@ -107,7 +108,14 @@ export function useHomeFeed(selectedCategory = 'all') {
           query = query.lt('created_at', cursorRef.current);
         }
 
-        const { data: rows, error: feedError } = await query;
+        // 응답이 오지 않으면(토큰 갱신 대기·네트워크 정지 등) 스켈레톤에 갇히지 않게 시간 제한
+        let timer;
+        const timeout = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('feed_timeout')), FEED_TIMEOUT_MS);
+        });
+        const { data: rows, error: feedError } = await Promise.race([query, timeout]).finally(() =>
+          clearTimeout(timer),
+        );
         if (feedError) throw feedError;
 
         const raw = rows || [];

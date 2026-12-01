@@ -16,7 +16,7 @@ import { useNotifications } from '../hooks/useNotifications';
  */
 function MainScreen() {
   const navigate = useNavigate();
-  const { posts, loading, loadingMore, hasMore, loadMore, removePost, newPostCount, showPendingNew } =
+  const { posts, loading, loadingMore, hasMore, loadMore, removePost, newPostCount, showPendingNew, error, refresh } =
     useHomeFeed('all');
   const { state, toggleLike, toggleSave } = useReactions(posts);
   const { notifications } = useNotifications({ limit: 30 });
@@ -184,6 +184,8 @@ function MainScreen() {
       {/* 피드 */}
       {loading && posts.length === 0 ? (
         <FeedSkeleton />
+      ) : posts.length === 0 && error ? (
+        <FeedError onRetry={refresh} />
       ) : posts.length === 0 ? (
         <EmptyFeed onUpload={() => navigate('/upload')} />
       ) : (
@@ -319,6 +321,48 @@ function EmptyFeed({ onUpload }) {
       actionLabel="업로드 하기"
       onAction={onUpload}
     />
+  );
+}
+
+
+// 피드 불러오기 실패/시간 초과 — 무한 스켈레톤 대신 다시 시도 버튼
+function FeedError({ onRetry }) {
+  return (
+    <div
+      style={{
+        padding: '80px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 12,
+        textAlign: 'center',
+      }}
+    >
+      <p style={{ margin: 0, fontSize: 14, color: LJ.textSecondary, lineHeight: 1.6 }}>
+        피드를 불러오지 못했어요.
+        <br />
+        네트워크 상태를 확인하고 다시 시도해 주세요.
+      </p>
+      <button
+        type="button"
+        onClick={onRetry}
+        style={{
+          minHeight: 0,
+          height: 38,
+          padding: '0 18px',
+          borderRadius: 999,
+          border: 'none',
+          background: LJ.key,
+          color: '#fff',
+          fontFamily: LJ.fontStack,
+          fontSize: 14,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        다시 시도
+      </button>
+    </div>
   );
 }
 
