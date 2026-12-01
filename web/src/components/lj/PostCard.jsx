@@ -487,13 +487,13 @@ export function PostCard({
 
 /**
  * 작성자 한 줄 — 카드 맨 위, 작고 옅게 (콘텐츠보다 비중 낮게).
- * 아바타(20) · 이름 (N) · [장소] · [시간] ……… [카테고리]
+ * 아바타(28) · 이름 (N) · [장소] · [시간] ……… [카테고리]
  */
 function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, style }) {
   const dot = <span style={{ color: LJ.textTertiary, flexShrink: 0 }}>·</span>;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, ...style }}>
-      <Avatar nickname={author.nickname} avatarUrl={author.avatar_url} size={20} onClick={onAuthor} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, ...style }}>
+      <Avatar nickname={author.nickname} avatarUrl={author.avatar_url} size={28} onClick={onAuthor} />
       <div
         style={{
           display: 'flex',
@@ -501,7 +501,7 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
           gap: 4,
           flex: 1,
           minWidth: 0,
-          fontSize: 12,
+          fontSize: 13,
           color: LJ.textTertiary,
           whiteSpace: 'nowrap',
         }}
@@ -516,9 +516,9 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
             minHeight: 0,
             cursor: 'pointer',
             fontFamily: LJ.fontStack,
-            fontSize: 12,
+            fontSize: 14,
             fontWeight: 600,
-            color: LJ.textSecondary,
+            color: LJ.textPrimary,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             flexShrink: 0,
@@ -544,8 +544,8 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
                 minWidth: 0,
                 cursor: onPlace ? 'pointer' : 'default',
                 fontFamily: LJ.fontStack,
-                fontSize: 12,
-                color: LJ.textTertiary,
+                fontSize: 13,
+                color: LJ.textSecondary,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
               }}
@@ -565,11 +565,11 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
         <span
           style={{
             flexShrink: 0,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             color: LJ.textSecondary,
             background: LJ.bgSurface,
-            padding: '3px 8px',
+            padding: '4px 9px',
             borderRadius: 999,
             lineHeight: 1.2,
           }}
