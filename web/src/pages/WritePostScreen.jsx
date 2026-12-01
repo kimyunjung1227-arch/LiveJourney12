@@ -1,11 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { IconX, IconMapPin, IconLoader2, IconHash } from '@tabler/icons-react';
+import {
+  IconX,
+  IconMapPin,
+  IconLoader2,
+  IconHash,
+  IconSearch,
+  IconMap2,
+  IconCurrentLocation,
+} from '@tabler/icons-react';
 import { LJ, LJ_CATEGORIES } from '../components/lj/tokens';
 import { useUpload } from '../hooks/useUpload';
 import { useAuth } from '../contexts/AuthContext';
 import { autoCategorize } from '../utils/autoCategorize';
-import { reverseGeocodeToPlaceDetail } from '../utils/locationFromGeocode';
+import { reverseGeocodeToPlaceDetail, extractRegionFromAddress } from '../utils/locationFromGeocode';
+import { searchPlacesKakao } from '../utils/kakaoPlacesGeocode';
+import LocationMapPicker from '../components/lj/LocationMapPicker';
 import { logger } from '../utils/logger';
 import { supabase } from '../utils/supabaseClient';
 import { updatePostSupabase } from '../api/postsSupabase';
@@ -15,6 +25,26 @@ const TITLE_MAX = 60;
 const BODY_MAX = 2000;
 const TAG_MAX = 5;
 const TAG_LEN_MAX = 15;
+
+// 위치 보조 버튼 (현재 위치 · 지도에서 선택) — 같은 폭으로 나란히
+const locOptionBtn = {
+  flex: 1,
+  minHeight: 0,
+  height: 38,
+  padding: '0 12px',
+  borderRadius: 999,
+  border: `1px solid ${LJ.borderLight}`,
+  background: '#fff',
+  color: LJ.textSecondary,
+  fontFamily: LJ.fontStack,
+  fontSize: 13,
+  fontWeight: 600,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 5,
+  cursor: 'pointer',
+};
 
 /**
  * 글 게시물 작성 (라우트: /write).
@@ -42,6 +72,11 @@ function WritePostScreen() {
   const [loc, setLoc] = useState(null); // { lat, lng, placeName, region }
   const [locLoading, setLocLoading] = useState(false);
   const [locError, setLocError] = useState('');
+  // 장소 검색 (카카오 키워드) · 지도에서 직접 선택
+  const [locQuery, setLocQuery] = useState('');
+  const [locResults, setLocResults] = useState([]);
+  const [locSearching, setLocSearching] = useState(false);
+  const [mapPickerOpen, setMapPickerOpen] = useState(false);
   const bodyRef = useRef(null);
 
   // 수정 모드 — 기존 글 불러와 폼 채우기
@@ -150,6 +185,73 @@ function WritePostScreen() {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   };
+
+  // 장소 검색 — 입력 디바운스
+  useEffect(() => {
+    const q = locQuery.trim();
+    if (q.length < 2) {
+      setLocResults([]);
+      setLocSearching(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setLocSearching(true);
+    const t = window.setTimeout(async () => {
+      try {
+        const list = await searchPlacesKakao(q, 8);
+        if (!cancelled) setLocResults(Array.isArray(list) ? list : []);
+      } catch (_) {
+        if (!cancelled) setLocResults([]);
+      } finally {
+        if (!cancelled) setLocSearching(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [locQuery]);
+
+  const selectLocResult = (r) => {
+    const lat = parseFloat(r.y);
+    const lng = parseFloat(r.x);
+    const placeName = r.place_name || r.address_name || '';
+    if (!placeName) return;
+    setLoc({
+      lat: Number.isFinite(lat) ? lat : null,
+      lng: Number.isFinite(lng) ? lng : null,
+      placeName,
+      region: extractRegionFromAddress(r.road_address_name || r.address_name || ''),
+    });
+    setLocQuery('');
+    setLocResults([]);
+    setLocError('');
+  };
+
+  // 지도 시트에서 고른 위치 확정
+  const applyPickedLocation = ({ lat, lng, placeName, region }) => {
+    const name = String(placeName || '').trim() || String(region || '').trim();
+    if (!name) return;
+    setLoc({ lat, lng, placeName: name, region: String(region || '').trim() });
+    setMapPickerOpen(false);
+    setLocQuery('');
+    setLocResults([]);
+    setLocError('');
+  };
+
+  // 지도 시트의 "현재 위치" 버튼
+  const getCurrentFix = () =>
+    new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        resolve(null);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+      );
+    });
 
   const handleSubmit = async () => {
     if (!canSubmit) return;
@@ -480,34 +582,132 @@ function WritePostScreen() {
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={addCurrentLocation}
-              disabled={locLoading}
-              style={{
-                minHeight: 0,
-                height: 36,
-                padding: '0 14px',
-                borderRadius: 999,
-                border: `1px solid ${LJ.borderLight}`,
-                background: '#fff',
-                color: LJ.textSecondary,
-                fontFamily: LJ.fontStack,
-                fontSize: 13,
-                fontWeight: 600,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                cursor: locLoading ? 'default' : 'pointer',
-              }}
-            >
-              {locLoading ? (
-                <IconLoader2 size={15} className="animate-spin" />
-              ) : (
-                <IconMapPin size={15} stroke={2} color={LJ.key} />
+            <div>
+              {/* 장소 검색 */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  height: 40,
+                  padding: '0 12px',
+                  borderRadius: 10,
+                  border: `1px solid ${LJ.borderLight}`,
+                  background: LJ.bgSurface,
+                }}
+              >
+                <IconSearch size={16} stroke={2} color={LJ.textTertiary} style={{ flexShrink: 0 }} />
+                <input
+                  type="text"
+                  value={locQuery}
+                  onChange={(e) => setLocQuery(e.target.value)}
+                  placeholder="장소 검색 (예: 성수동 카페)"
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    border: 'none',
+                    outline: 'none',
+                    background: 'transparent',
+                    fontFamily: LJ.fontStack,
+                    fontSize: 13.5,
+                    color: LJ.textPrimary,
+                  }}
+                />
+                {locQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setLocQuery('')}
+                    aria-label="검색어 지우기"
+                    style={{
+                      width: 20,
+                      height: 20,
+                      minWidth: 20,
+                      minHeight: 20,
+                      padding: 0,
+                      border: 'none',
+                      background: 'transparent',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <IconX size={14} stroke={2} color={LJ.textTertiary} />
+                  </button>
+                )}
+              </div>
+
+              {/* 검색 결과 */}
+              {locQuery.trim().length >= 2 && (
+                <div
+                  style={{
+                    marginTop: 6,
+                    border: `1px solid ${LJ.borderLight}`,
+                    borderRadius: 10,
+                    background: '#fff',
+                    maxHeight: 260,
+                    overflowY: 'auto',
+                  }}
+                >
+                  {locSearching && locResults.length === 0 ? (
+                    <div style={{ padding: 12, fontSize: 12.5, color: LJ.textTertiary }}>검색 중…</div>
+                  ) : locResults.length === 0 ? (
+                    <div style={{ padding: 12, fontSize: 12.5, color: LJ.textTertiary }}>
+                      검색 결과가 없어요 — 지도에서 직접 골라 보세요
+                    </div>
+                  ) : (
+                    locResults.map((r, i) => (
+                      <button
+                        key={r.id || `${r.x}|${r.y}|${r.place_name}`}
+                        type="button"
+                        onClick={() => selectLocResult(r)}
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          minHeight: 0,
+                          textAlign: 'left',
+                          background: 'transparent',
+                          border: 'none',
+                          borderTop: i === 0 ? 'none' : `1px solid ${LJ.borderLight}`,
+                          padding: '10px 12px',
+                          cursor: 'pointer',
+                          fontFamily: LJ.fontStack,
+                        }}
+                      >
+                        <div style={{ fontSize: 13.5, fontWeight: 600, color: LJ.textPrimary }}>
+                          {r.place_name}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: LJ.textSecondary, marginTop: 2 }}>
+                          {r.road_address_name || r.address_name}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
               )}
-              {locLoading ? '위치 찾는 중' : '현재 위치 추가'}
-            </button>
+
+              {/* 현재 위치 · 지도에서 선택 */}
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <button
+                  type="button"
+                  onClick={addCurrentLocation}
+                  disabled={locLoading}
+                  style={{ ...locOptionBtn, cursor: locLoading ? 'default' : 'pointer' }}
+                >
+                  {locLoading ? (
+                    <IconLoader2 size={15} className="animate-spin" />
+                  ) : (
+                    <IconCurrentLocation size={15} stroke={2} color={LJ.key} />
+                  )}
+                  {locLoading ? '위치 찾는 중' : '현재 위치'}
+                </button>
+                <button type="button" onClick={() => setMapPickerOpen(true)} style={locOptionBtn}>
+                  <IconMap2 size={15} stroke={2} color={LJ.key} />
+                  지도에서 선택
+                </button>
+              </div>
+            </div>
           )}
           {locError && (
             <div style={{ marginTop: 6, fontSize: 12, color: LJ.error }}>{locError}</div>
@@ -518,6 +718,15 @@ function WritePostScreen() {
           글 게시물도 사진처럼 올린 지 48시간 동안 피드에 노출돼요.
         </p>
       </div>
+
+      {/* 지도에서 위치 선택 */}
+      <LocationMapPicker
+        open={mapPickerOpen}
+        initial={loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng) ? loc : null}
+        onClose={() => setMapPickerOpen(false)}
+        onConfirm={applyPickedLocation}
+        onRequestCurrentLocation={getCurrentFix}
+      />
     </div>
   );
 }
