@@ -119,6 +119,66 @@
   <link rel="dns-prefetch" href="https://donxoyznlahewufadamu.supabase.co" />
   <link rel="preconnect" href="https://donxoyznlahewufadamu.supabase.co" crossorigin />
   <!-- KAKAO_MAP_SCRIPT -->
+  <script>
+    // 부팅 감시 — 앱 JS 가 실행되지 못하면 정적 스플래시가 영원히 남는다.
+    // 첫 오류(스크립트/청크 로드 실패, 런타임 에러)를 기록해 두었다가,
+    // 일정 시간 뒤에도 스플래시가 그대로면 원인 문구 + 새로고침 버튼을 보여 준다.
+    (function () {
+      var errs = [];
+      function note(msg) { if (msg && errs.length < 3) errs.push(String(msg).slice(0, 160)); }
+      window.addEventListener('error', function (e) {
+        var t = e && e.target;
+        if (t && t !== window && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+          note('리소스 로드 실패: ' + (t.src || t.href || t.tagName));
+        } else {
+          note(e && (e.message || (e.error && e.error.message)));
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e && e.reason;
+        note(r && (r.message || r));
+      });
+      function hardReload() {
+        var go = function () {
+          var u = new URL(window.location.href);
+          u.searchParams.set('_r', Date.now());
+          window.location.replace(u.toString());
+        };
+        try {
+          var jobs = [];
+          if (window.caches && caches.keys) {
+            jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          }
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          }
+          Promise.all(jobs).then(go, go);
+          setTimeout(go, 1500);
+        } catch (_) { go(); }
+      }
+      setTimeout(function () {
+        var splash = document.querySelector('.lj-html-splash');
+        if (!splash || document.getElementById('lj-boot-stuck')) return;
+        var box = document.createElement('div');
+        box.id = 'lj-boot-stuck';
+        box.style.cssText = 'margin-top:20px;text-align:center;font-size:13px;color:#6b7280;line-height:1.6;';
+        box.innerHTML = '<div>화면을 불러오지 못하고 있어요.</div>';
+        if (errs.length) {
+          var d = document.createElement('div');
+          d.style.cssText = 'margin:8px auto 0;max-width:320px;font-size:11px;color:#9ca3af;word-break:break-all;';
+          d.textContent = errs.join(' / ');
+          box.appendChild(d);
+        }
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '새로고침';
+        btn.style.cssText = 'margin-top:14px;height:38px;padding:0 20px;border:none;border-radius:999px;background:#4DB8E8;color:#fff;font-size:14px;font-weight:600;cursor:pointer;';
+        btn.onclick = hardReload;
+        box.appendChild(btn);
+        (splash.firstElementChild || splash).appendChild(box);
+      }, 8000);
+    })();
+  </script>
   <style>
     .material-symbols-outlined {
       font-variation-settings: 'FILL' 1, 'wght' 700, 'GRAD' 0, 'opsz' 48
