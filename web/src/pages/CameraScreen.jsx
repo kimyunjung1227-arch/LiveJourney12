@@ -516,6 +516,9 @@ function DarkFrame({ children, onClose }) {
           style={{
             width: 34,
             height: 34,
+            minWidth: 34,
+            minHeight: 34,
+            padding: 0,
             borderRadius: '50%',
             background: OVERLAY_STRONG,
             border: 'none',
@@ -884,6 +887,11 @@ function CircleButton({ children, onClick, disabled, size = 36, style, ...rest }
       style={{
         width: size,
         height: size,
+        // 전역 button{min-height:44px} 가 높이를 늘려 세로로 긴 타원이 되던 문제 — 정원 유지
+        minWidth: size,
+        minHeight: size,
+        padding: 0,
+        flexShrink: 0,
         borderRadius: '50%',
         background: OVERLAY,
         border: 'none',
