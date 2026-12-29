@@ -269,6 +269,8 @@ export function PostCard({
           </div>
         )}
 
+        <CommentPreview preview={post.comment_preview} onClick={goPostDetail} />
+
         {/* 반응 줄 — 사진 카드와 동일 */}
         <div
           style={{
@@ -281,8 +283,6 @@ export function PostCard({
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>{reactionButtons}</div>
           <div style={{ display: 'flex', alignItems: 'center' }}>{moreMenu}</div>
         </div>
-
-        <CommentPreview preview={post.comment_preview} count={commentCount} onClick={goPostDetail} />
 
         {showReport && <ReportModal postId={post.id} onClose={() => setShowReport(false)} />}
       </article>
@@ -467,6 +467,8 @@ export function PostCard({
         </div>
       )}
 
+      <CommentPreview preview={post.comment_preview} onClick={goPostDetail} />
+
       {/* 반응 줄 — 좋아요/댓글은 좌측, 저장+점세개는 우측 */}
       <div
         style={{
@@ -479,8 +481,6 @@ export function PostCard({
         <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>{reactionButtons}</div>
         <div style={{ display: 'flex', alignItems: 'center' }}>{moreMenu}</div>
       </div>
-
-      <CommentPreview preview={post.comment_preview} count={commentCount} onClick={goPostDetail} />
 
       {showReport && (
         <ReportModal postId={post.id} onClose={() => setShowReport(false)} />
@@ -586,50 +586,49 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
 }
 
 /**
- * 댓글 미리보기 1개 — 반응 줄 아래 "닉네임 내용" 한 줄 + (2개 이상이면) "댓글 N개 모두 보기".
- * 누르면 게시물 상세(댓글)로 이동.
+ * 댓글 미리보기 1개 — 반응 줄 바로 위, 연한 말풍선 박스에 댓글 아이콘 + 내용 한 줄.
+ * 작성자는 숨기고 "댓글"이라는 것만 아이콘·박스로 구분한다. 누르면 게시물 상세(댓글)로 이동.
  */
-function CommentPreview({ preview, count, onClick }) {
+function CommentPreview({ preview, onClick }) {
   if (!preview) return null;
-  const text = preview.body || (preview.has_images ? '사진' : '');
+  const text = preview.body || (preview.has_images ? '사진 댓글' : '');
   if (!text) return null;
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label="댓글 보기"
+      aria-label={`댓글: ${text}`}
       style={{
-        display: 'block',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 7,
         width: '100%',
         minHeight: 0,
-        marginTop: 6,
-        padding: 0,
-        background: 'transparent',
+        marginTop: 12,
+        padding: '9px 12px',
+        background: LJ.bgSurface,
         border: 'none',
+        borderRadius: 12,
         textAlign: 'left',
         cursor: 'pointer',
         fontFamily: LJ.fontStack,
       }}
     >
+      <IconMessageCircle size={15} stroke={2} color={LJ.textTertiary} style={{ flexShrink: 0 }} />
       <span
         style={{
-          display: 'block',
+          flex: 1,
+          minWidth: 0,
           fontSize: 13.5,
-          lineHeight: 1.5,
-          color: LJ.textPrimary,
+          lineHeight: 1.4,
+          color: preview.body ? LJ.textPrimary : LJ.textSecondary,
           overflow: 'hidden',
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
         }}
       >
-        <span style={{ fontWeight: 600, marginRight: 6 }}>{preview.nickname}</span>
-        <span style={{ color: preview.body ? LJ.textPrimary : LJ.textSecondary }}>{text}</span>
+        {text}
       </span>
-      {count > 1 && (
-        <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: LJ.textTertiary }}>
-          댓글 {count}개 모두 보기
-        </span>
-      )}
     </button>
   );
 }
