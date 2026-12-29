@@ -33,7 +33,7 @@ export function CommentItem({
   const canManage =
     !!currentUserId && (author.id === currentUserId || comment.author_id === currentUserId);
   const avatarSize = isReply ? 24 : 30;
-  const fontSize = isReply ? 12.5 : 13;
+  const fontSize = isReply ? 12 : 12.5;
   const initial = (author.nickname || '?').slice(0, 1);
 
   const navigate = useNavigate();

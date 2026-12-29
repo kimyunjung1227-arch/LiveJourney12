@@ -491,9 +491,9 @@ export function PostCard({
 
 /**
  * 작성자 한 줄 — 카드 맨 위, 작고 옅게 (콘텐츠보다 비중 낮게).
- * 아바타(28) · 이름 (N) · [장소] · [시간] ……… [카테고리]
+ * 아바타(28) · 이름 (N) · [장소] · [시간] ……… [카테고리] [trailing: 상세의 팔로우 버튼 등]
  */
-function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, style }) {
+export function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, trailing, style }) {
   const dot = <span style={{ color: LJ.textTertiary, flexShrink: 0 }}>·</span>;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, ...style }}>
@@ -581,6 +581,7 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
           {category}
         </span>
       )}
+      {trailing}
     </div>
   );
 }
@@ -758,7 +759,7 @@ function Avatar({ nickname, avatarUrl, size = 28, onClick }) {
  * 외곽선 하트를 항상 깔고 채워진 하트를 위에 겹쳐, clip-path 로 "채워지는" 느낌을 만든다.
  * `anim` 은 사용자가 버튼을 눌렀을 때만 새 객체로 바뀐다 → 목록 재조회/hydrate 로는 재생되지 않는다.
  */
-function LikeHeart({ liked, anim, size = 19, colorOff, colorOn }) {
+export function LikeHeart({ liked, anim, size = 19, colorOff, colorOn }) {
   const [phase, setPhase] = useState('idle'); // 'like' | 'unlike' | 'idle'
   const lastKeyRef = useRef(0);
 
@@ -791,7 +792,7 @@ function LikeHeart({ liked, anim, size = 19, colorOff, colorOn }) {
   );
 }
 
-function ReactionButton({ active, icon, iconOff, iconOn, count, onClick, ariaLabel }) {
+export function ReactionButton({ active, icon, iconOff, iconOn, count, onClick, ariaLabel }) {
   return (
     <button
       type="button"

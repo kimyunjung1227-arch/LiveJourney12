@@ -3,17 +3,16 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   IconArrowLeft,
   IconMapPin,
-  IconHeart,
-  IconHeartFilled,
   IconMessageCircle,
-  IconBookmark,
-  IconBookmarkFilled,
 } from '@tabler/icons-react';
 import {
   LJ,
   categoryLabel,
+  formatRelative,
   pickWeatherDisplay,
 } from '../components/lj/tokens';
+import { AuthorMetaRow, LikeHeart, ReactionButton } from '../components/lj/PostCard';
+import { postRegionLabel } from '../utils/postRegionLabel';
 import MoreMenuDropdown from '../components/lj/MoreMenuDropdown';
 import ReportModal from '../components/lj/ReportModal';
 import PostPhotoGallery from '../components/lj/PostPhotoGallery';
@@ -42,11 +41,14 @@ function PostDetailScreen() {
   const { user } = useAuth();
   const { post, comments, loading, addCommentLocal, updateCommentLocal, removeCommentLocal } =
     usePostDetail(postId, user?.id || null);
-  const postArr = useMemo(() => (post ? [post] : []), [post]);
-  const { state, toggleLike, toggleSave } = useReactions(postArr);
+  // 댓글 추가로 post 객체만 바뀔 때 좋아요 상태가 초기화되지 않도록 id 기준으로만 갱신
+  const postArr = useMemo(() => (post ? [post] : []), [post?.id]);
+  const { state, toggleLike } = useReactions(postArr);
 
   const [replyingTo, setReplyingTo] = useState(null);
   const [showReport, setShowReport] = useState(false);
+  // 좋아요 애니메이션 — 사용자가 눌렀을 때만 재생 (PostCard 와 동일)
+  const [likeAnim, setLikeAnim] = useState(null);
 
   const isAuthor = !!(user && post && post.author_id && user.id === post.author_id);
   const authorId = post?.author_id || null;
@@ -123,20 +125,44 @@ function PostDetailScreen() {
   const author = post.author || {};
   const reaction = state[post.id] || {};
   const liked = !!reaction.liked;
-  const saved = !!reaction.saved;
   const likeCount = reaction.likeCount ?? post.like_count ?? 0;
-  const saveCount = reaction.saveCount ?? post.save_count ?? 0;
   const commentCount = post.comment_count ?? comments.length;
 
   const goAuthor = () => navigate(`/user/${author.id || post.author_id}`);
   const goPlace = () => post.place_id && navigate(`/place/${post.place_id}`);
-  const goPhoto = () => {
-    const photos =
-      post.photos && post.photos.length > 0
-        ? post.photos
-        : [post.photo_url].filter(Boolean);
-    navigate(`/photo/${post.id}`, { state: { photos, startIndex: 0 } });
+  const handleLike = () => {
+    setLikeAnim((prev) => ({ phase: liked ? 'unlike' : 'like', key: (prev?.key || 0) + 1 }));
+    toggleLike(post.id);
   };
+  const focusComment = () => document.getElementById('comment-input')?.focus();
+
+  // 반응 줄 — 내용 바로 아래에 붙는다 (사진/글 상세 공용)
+  const reactions = (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 8 }}>
+      <ReactionButton
+        active={liked}
+        icon={
+          <LikeHeart
+            liked={liked}
+            anim={likeAnim}
+            size={19}
+            colorOff={LJ.textSecondary}
+            colorOn={LJ.key}
+          />
+        }
+        count={likeCount}
+        onClick={handleLike}
+        ariaLabel={liked ? '좋아요 취소' : '좋아요'}
+      />
+      <ReactionButton
+        active={false}
+        icon={<IconMessageCircle size={19} stroke={2} />}
+        count={commentCount}
+        onClick={focusComment}
+        ariaLabel="댓글 쓰기"
+      />
+    </div>
+  );
 
   const handleSubmitComment = async ({ body, parent_id, files = [], previewUrls = [] }) => {
     const hasPhotos = Array.isArray(files) && files.length > 0;
@@ -284,7 +310,7 @@ function PostDetailScreen() {
               left: '50%',
               top: '50%',
               transform: 'translate(-50%, -50%)',
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: 600,
               color: LJ.textPrimary,
               lineHeight: 1,
@@ -319,10 +345,10 @@ function PostDetailScreen() {
               <FollowButton following={isFollowing} pending={followPending} onClick={toggleFollow} />
             ) : null
           }
-          commentCount={commentCount}
+          reactions={reactions}
         />
       ) : (
-      <article style={{ padding: '16px 18px 14px' }}>
+      <article style={{ padding: '16px 18px 8px' }}>
         {/* 사진 갤러리 (개수별 적응형 레이아웃) */}
         <div style={{ position: 'relative' }}>
           <PostPhotoGallery
@@ -369,8 +395,8 @@ function PostDetailScreen() {
                   padding: 0,
                   cursor: post.place_id ? 'pointer' : 'default',
                   fontFamily: LJ.fontStack,
-                  fontSize: 18,
-                  fontWeight: 700,
+                  fontSize: 15,
+                  fontWeight: 600,
                   color: LJ.textPrimary,
                   letterSpacing: -0.3,
                   display: 'inline-flex',
@@ -381,7 +407,7 @@ function PostDetailScreen() {
                   flex: '1 1 auto',
                 }}
               >
-                <IconMapPin size={17} stroke={2} color={LJ.key} />
+                <IconMapPin size={15} stroke={2} color={LJ.key} />
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {post.place_name}
                 </span>
@@ -456,7 +482,7 @@ function PostDetailScreen() {
                   border: 'none',
                   padding: 0,
                   cursor: 'pointer',
-                  fontSize: 14,
+                  fontSize: 13,
                   fontWeight: 600,
                   color: LJ.textPrimary,
                   fontFamily: LJ.fontStack,
@@ -482,11 +508,11 @@ function PostDetailScreen() {
               <span
                 key={t}
                 style={{
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: 600,
                   color: LJ.keyTextDark,
                   background: LJ.keyBgLight,
-                  padding: '5px 10px',
+                  padding: '4px 9px',
                   borderRadius: 999,
                   lineHeight: 1,
                 }}
@@ -502,7 +528,7 @@ function PostDetailScreen() {
           <h2
             style={{
               margin: '14px 0 0',
-              fontSize: 18,
+              fontSize: 15.5,
               fontWeight: 700,
               lineHeight: 1.4,
               letterSpacing: -0.3,
@@ -516,39 +542,21 @@ function PostDetailScreen() {
 
         {/* 본문 */}
         {post.body && (
-          <p style={{ marginTop: 10, fontSize: 14, lineHeight: 1.6, color: LJ.textPrimary }}>
+          <p style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6, color: LJ.textPrimary }}>
             {post.body}
           </p>
         )}
 
-        {/* 반응 줄 — 좋아요/저장은 홈에서, 여기는 댓글 카운트만 노출 */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 18,
-            marginTop: 14,
-            paddingTop: 12,
-            borderTop: `1px solid ${LJ.borderLight}`,
-          }}
-        >
-          <DetailReactionBtn
-            active={false}
-            iconOff={<IconMessageCircle size={20} stroke={2} />}
-            iconOn={<IconMessageCircle size={20} stroke={2} />}
-            count={commentCount}
-            ariaLabel="댓글"
-          />
-        </div>
+        {reactions}
       </article>
       )}
 
       {/* 댓글 영역 (흰 배경) */}
-      <section style={{ background: '#fff', flex: 1 }}>
+      <section style={{ background: '#fff', flex: 1, borderTop: `1px solid ${LJ.borderLight}` }}>
         <div
           style={{
-            padding: '14px 18px 6px',
-            fontSize: 13,
+            padding: '12px 18px 4px',
+            fontSize: 12.5,
             fontWeight: 600,
             color: LJ.textPrimary,
           }}
@@ -580,21 +588,33 @@ function PostDetailScreen() {
 }
 
 /**
- * 글 게시물 상세 — 제목(맨 위) → 본문 → #태그(가볍게) → 작성자(우측 하단).
- * 장소는 작성자 줄 왼쪽에 작게.
+ * 글 게시물 상세 — 홈 피드 글 카드와 같은 구조.
+ * 작성자 한 줄(장소·시간·카테고리) → 제목 → 본문(전체) → #태그 → 반응.
  */
-function TextPostBody({ post, author, onAuthor, onPlace, follow, commentCount }) {
+function TextPostBody({ post, author, onAuthor, onPlace, follow, reactions }) {
   const tags = Array.isArray(post.tags) ? post.tags : [];
+  const ago = formatRelative(post.created_at);
   return (
-    <article style={{ padding: '20px 18px 14px' }}>
+    <article style={{ padding: '14px 18px 8px' }}>
+      <AuthorMetaRow
+        author={author}
+        onAuthor={onAuthor}
+        category={post.category_raw || (post.category ? categoryLabel(post.category) : '')}
+        place={post.place_name || postRegionLabel(post) || ''}
+        onPlace={post.place_id ? onPlace : undefined}
+        time={ago && ago !== '방금' ? `${ago} 전` : ago}
+        trailing={follow}
+        style={{ marginBottom: 10 }}
+      />
+
       {post.title && (
         <h2
           style={{
             margin: 0,
-            fontSize: 20,
+            fontSize: 15.5,
             fontWeight: 700,
             lineHeight: 1.4,
-            letterSpacing: -0.4,
+            letterSpacing: -0.3,
             color: LJ.textPrimary,
             wordBreak: 'break-word',
           }}
@@ -606,9 +626,9 @@ function TextPostBody({ post, author, onAuthor, onPlace, follow, commentCount })
       {post.body && (
         <p
           style={{
-            margin: post.title ? '12px 0 0' : 0,
-            fontSize: 15,
-            lineHeight: 1.7,
+            margin: post.title ? '8px 0 0' : 0,
+            fontSize: 13,
+            lineHeight: 1.6,
             color: LJ.textPrimary,
             whiteSpace: 'pre-wrap',
             wordBreak: 'break-word',
@@ -624,9 +644,9 @@ function TextPostBody({ post, author, onAuthor, onPlace, follow, commentCount })
             display: 'flex',
             flexWrap: 'wrap',
             gap: '2px 8px',
-            marginTop: 14,
-            fontSize: 13.5,
-            fontWeight: 500,
+            marginTop: 8,
+            fontSize: 12.5,
+            fontWeight: 600,
             color: LJ.textSecondary,
           }}
         >
@@ -636,117 +656,7 @@ function TextPostBody({ post, author, onAuthor, onPlace, follow, commentCount })
         </div>
       )}
 
-      {/* 작성자 — 우측 하단 (장소는 왼쪽에 작게) */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 10,
-          marginTop: 18,
-        }}
-      >
-        {post.place_name ? (
-          <button
-            type="button"
-            onClick={onPlace}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 3,
-              minWidth: 0,
-              minHeight: 0,
-              padding: 0,
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              fontFamily: LJ.fontStack,
-              fontSize: 12.5,
-              color: LJ.textTertiary,
-            }}
-          >
-            <IconMapPin size={13} stroke={2} style={{ flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {post.place_name}
-            </span>
-          </button>
-        ) : (
-          <span />
-        )}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <button
-            type="button"
-            onClick={onAuthor}
-            aria-label={`${author.nickname || '작성자'} 프로필`}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              minHeight: 0,
-              padding: 0,
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              fontFamily: LJ.fontStack,
-              fontSize: 13,
-              fontWeight: 600,
-              color: LJ.textSecondary,
-            }}
-          >
-            <span
-              style={{
-                width: 24,
-                height: 24,
-                borderRadius: '50%',
-                background: LJ.key,
-                color: '#fff',
-                fontSize: 11,
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                overflow: 'hidden',
-                flexShrink: 0,
-              }}
-            >
-              {author.avatar_url ? (
-                <img
-                  src={author.avatar_url}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-              ) : (
-                (author.nickname || '?').slice(0, 1)
-              )}
-            </span>
-            {author.nickname || '작성자'}
-          </button>
-          {follow}
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 18,
-          marginTop: 14,
-          paddingTop: 12,
-          borderTop: `1px solid ${LJ.borderLight}`,
-        }}
-      >
-        <DetailReactionBtn
-          active={false}
-          iconOff={<IconMessageCircle size={20} stroke={2} />}
-          iconOn={<IconMessageCircle size={20} stroke={2} />}
-          count={commentCount}
-          ariaLabel="댓글"
-        />
-      </div>
+      {reactions}
     </article>
   );
 }
@@ -762,7 +672,7 @@ function DetailWeatherInlineChip({ weather }) {
         gap: 5,
         padding: 0,
         fontFamily: LJ.fontStack,
-        fontSize: 13,
+        fontSize: 12,
         color: LJ.textSecondary,
         flexShrink: 0,
         whiteSpace: 'nowrap',
@@ -789,32 +699,6 @@ function DetailWeatherInlineChip({ weather }) {
   );
 }
 
-function DetailReactionBtn({ active, iconOff, iconOn, count, onClick, ariaLabel }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ariaLabel}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 6,
-        background: 'transparent',
-        border: 'none',
-        padding: 2,
-        cursor: onClick ? 'pointer' : 'default',
-        color: active ? LJ.key : LJ.textSecondary,
-        fontFamily: LJ.fontStack,
-        fontSize: 13,
-        fontWeight: active ? 700 : 500,
-      }}
-    >
-      {active ? iconOn : iconOff}
-      <span>{count}</span>
-    </button>
-  );
-}
-
 function FollowButton({ following, pending, onClick }) {
   return (
     <button
@@ -826,13 +710,14 @@ function FollowButton({ following, pending, onClick }) {
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '0 14px',
+        minHeight: 28,
+        padding: '0 11px',
         borderRadius: 6,
         border: following ? `1px solid ${LJ.borderLight}` : 'none',
         background: following ? '#fff' : LJ.key,
         color: following ? LJ.textSecondary : '#fff',
         fontFamily: LJ.fontStack,
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: 600,
         lineHeight: 1,
         cursor: 'pointer',

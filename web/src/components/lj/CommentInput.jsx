@@ -196,6 +196,7 @@ export function CommentInput({ replyingTo, onCancelReply, onSubmit, disabled = f
           <IconPhoto size={22} stroke={1.8} color={photos.length ? LJ.key : LJ.textSecondary} />
         </button>
         <input
+          id="comment-input"
           ref={inputRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}
