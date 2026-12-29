@@ -29,6 +29,7 @@ import { useAuth } from '../contexts/AuthContext';
 import WeatherIcon from '../components/WeatherIcon';
 import { isVideoUri, getFirstVideoUriFromPost } from '../utils/postMedia';
 import { getDisplayImageUrl } from '../api/upload';
+import { sortMapBundles } from '../utils/mapSort';
 
 function timeAgo(iso) {
   if (!iso) return '';
@@ -57,6 +58,8 @@ const MapPinListScreen = () => {
   const bounds = location.state?.bounds || null;
   const center = location.state?.center || null;
   const category = location.state?.category || 'all';
+  // 지도 화면에서 고른 정렬(추천/최신/인기). 직접 진입하면 최신순.
+  const sortKey = location.state?.sort || 'latest';
   const regionLabel = String(location.state?.regionLabel || '').trim();
 
   const [bundles, setBundles] = useState([]);
@@ -149,16 +152,8 @@ const MapPinListScreen = () => {
     };
   }, [center]);
 
-  // 실시간성 우선 — 최신 촬영 순
-  const sortedBundles = useMemo(() => {
-    const list = [...bundles];
-    list.sort(
-      (a, b) =>
-        (new Date(b.primary_taken_at || 0).getTime() || 0) -
-        (new Date(a.primary_taken_at || 0).getTime() || 0),
-    );
-    return list;
-  }, [bundles]);
+  // 지도 화면 정렬 필터와 같은 규칙으로 정렬
+  const sortedBundles = useMemo(() => sortMapBundles(bundles, sortKey), [bundles, sortKey]);
 
   // 핀 묶음의 실시간 태그 — RPC 가 주지 않으므로 한 번에 모아서 조회
   const [tagsByPost, setTagsByPost] = useState({});

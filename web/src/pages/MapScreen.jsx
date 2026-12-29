@@ -19,14 +19,17 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconList,
+  IconChevronDown,
+  IconCheck,
 } from '@tabler/icons-react';
+import KOREA_REGIONS from '../data/koreaRegions.json';
+import { MAP_SORT_OPTIONS, DEFAULT_MAP_SORT, mapSortLabel, sortMapBundles } from '../utils/mapSort';
 import { supabase } from '../utils/supabaseClient';
 import { getDisplayImageUrl } from '../api/upload';
 import { logger } from '../utils/logger';
-import { useHorizontalDragScroll } from '../hooks/useHorizontalDragScroll';
 import { searchPlaceWithKakaoFirst } from '../utils/kakaoPlacesGeocode';
 import { useKakaoPlaceSearch } from '../hooks/useKakaoPlaceSearch';
-import { searchRegions, loadRegionRings } from '../utils/regionBoundary';
+import { searchRegions, loadRegionRings, regionDisplayName } from '../utils/regionBoundary';
 import { fetchProfileByIdSupabase, fetchProfilesByIdsSupabase } from '../api/profilesSupabase';
 import { getWeatherByCoords } from '../api/weather';
 import PageSeo from '../components/PageSeo';
@@ -498,69 +501,291 @@ function MapSearchHeader({
   );
 }
 
-// 8-2. MapCategoryFilter — 홈 화면(CategoryFilter)과 동일한 칩 스타일 + 흰 배경 띠
-function MapCategoryFilter({ selected, onChange }) {
-  const { handleDragStart, hasMovedRef } = useHorizontalDragScroll();
-
-  // 드래그 직후 칩이 잘못 발화되지 않게 가드
-  const guardedClick = (handler) => (e) => {
-    if (hasMovedRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    handler();
-  };
+// 8-2. MapFilterBar — 검색창 아래 필터 3개: [정렬] > [지역] > [카테고리]
+//   각 칩을 누르면 화면 아래에서 선택 시트가 올라오고, 고르면 바로 닫히며 적용된다.
+function MapFilterBar({ sort, onSortChange, region, onRegionSelect, onRegionClear, category, onCategoryChange }) {
+  const [sheet, setSheet] = useState(null); // 'sort' | 'region' | 'category' | null
+  const close = () => setSheet(null);
+  const catMeta = CATEGORIES.find((c) => c.id === category);
+  const regionLabel = region ? region.displayName || region.name : '지역';
 
   return (
-    <div
-      className="absolute left-0 right-0 z-10"
-      style={{ top: 64 }}
+    <>
+      <div className="absolute left-0 right-0 z-10" style={{ top: 64 }}>
+        <div className="flex" style={{ gap: 8, padding: '12px 18px' }}>
+          <FilterChip
+            label={mapSortLabel(sort)}
+            active={sort !== DEFAULT_MAP_SORT}
+            onClick={() => setSheet('sort')}
+          />
+          <FilterChip label={regionLabel} active={!!region} onClick={() => setSheet('region')} />
+          <FilterChip
+            label={category === 'all' ? '카테고리' : catMeta?.label || '카테고리'}
+            active={category !== 'all'}
+            onClick={() => setSheet('category')}
+          />
+        </div>
+      </div>
+
+      <BottomSheet open={sheet === 'sort'} title="정렬" onClose={close}>
+        {MAP_SORT_OPTIONS.map((o) => (
+          <SheetOption
+            key={o.id}
+            label={o.label}
+            selected={sort === o.id}
+            onClick={() => {
+              onSortChange(o.id);
+              close();
+            }}
+          />
+        ))}
+      </BottomSheet>
+
+      <BottomSheet open={sheet === 'category'} title="카테고리" onClose={close}>
+        {CATEGORIES.map((c) => (
+          <SheetOption
+            key={c.id}
+            label={c.label}
+            Icon={c.Icon}
+            selected={category === c.id}
+            onClick={() => {
+              onCategoryChange(c.id);
+              close();
+            }}
+          />
+        ))}
+      </BottomSheet>
+
+      <BottomSheet open={sheet === 'region'} title="지역" onClose={close}>
+        <RegionPicker
+          selected={region}
+          onSelect={(r) => {
+            onRegionSelect(r);
+            close();
+          }}
+          onClear={
+            region
+              ? () => {
+                  onRegionClear();
+                  close();
+                }
+              : null
+          }
+        />
+      </BottomSheet>
+    </>
+  );
+}
+
+function FilterChip({ label, active, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex-shrink-0 inline-flex items-center whitespace-nowrap select-none"
+      style={{
+        gap: 3,
+        minHeight: 0,
+        padding: '7px 10px 7px 12px',
+        borderRadius: 999,
+        border: active ? 'none' : '1px solid #E8E8E8',
+        background: active ? KEY : '#ffffff',
+        color: active ? '#ffffff' : '#1F1F1F',
+        fontSize: 12,
+        fontWeight: active ? 600 : 500,
+        lineHeight: 1.4,
+        cursor: 'pointer',
+        maxWidth: 140,
+      }}
     >
-      <div
-        onMouseDown={handleDragStart}
-        className="lj-no-scrollbar flex overflow-x-auto cursor-grab active:cursor-grabbing"
-        style={{
-          gap: 8,
-          padding: '12px 18px',
-          scrollbarWidth: 'none',
-          WebkitOverflowScrolling: 'touch',
-        }}
-      >
-        {CATEGORIES.map((cat) => {
-          const isActive = selected === cat.id;
-          const Icon = cat.Icon;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={guardedClick(() => onChange(cat.id))}
-              className="flex-shrink-0 inline-flex items-center whitespace-nowrap select-none"
+      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      <IconChevronDown size={14} stroke={2} style={{ flexShrink: 0 }} />
+    </button>
+  );
+}
+
+// 화면 아래에서 올라오는 선택 시트 (배경 누르면 닫힘)
+function BottomSheet({ open, title, onClose, children }) {
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            key="sheet-backdrop"
+            className="fixed inset-0"
+            style={{ zIndex: 60, background: 'rgba(15,23,42,0.35)' }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          />
+          <motion.div
+            key="sheet-body"
+            role="dialog"
+            aria-label={title}
+            className="fixed left-0 right-0 bottom-0 mx-auto bg-white"
+            style={{
+              zIndex: 61,
+              maxWidth: 414,
+              maxHeight: '75dvh',
+              borderRadius: '20px 20px 0 0',
+              paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 4px' }}>
+              <span style={{ width: 36, height: 4, borderRadius: 999, background: '#E2E8F0' }} />
+            </div>
+            <div
               style={{
-                gap: 4,
-                padding: '7px 12px',
-                borderRadius: 999,
-                border: isActive ? 'none' : '1px solid #E8E8E8',
-                background: isActive ? KEY : '#ffffff',
-                color: isActive ? '#ffffff' : '#1F1F1F',
-                fontSize: 12,
-                fontWeight: isActive ? 600 : 500,
-                lineHeight: 1.4,
+                padding: '6px 20px 8px',
+                fontSize: 16,
+                fontWeight: 700,
+                color: '#1F1F1F',
+              }}
+            >
+              {title}
+            </div>
+            <div style={{ overflowY: 'auto', padding: '0 8px' }}>{children}</div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function SheetOption({ label, Icon, selected, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full flex items-center"
+      style={{
+        gap: 10,
+        minHeight: 0,
+        padding: '14px 12px',
+        background: 'transparent',
+        border: 'none',
+        borderRadius: 12,
+        textAlign: 'left',
+        cursor: 'pointer',
+        fontSize: 15,
+        fontWeight: selected ? 700 : 500,
+        color: selected ? KEY_DARK : '#1F1F1F',
+      }}
+    >
+      {Icon && <Icon size={18} stroke={2} color={selected ? KEY_DARK : '#64748B'} />}
+      <span style={{ flex: 1 }}>{label}</span>
+      {selected && <IconCheck size={18} stroke={2.4} color={KEY} />}
+    </button>
+  );
+}
+
+// 지역 선택: 시·도 → 시·군·구 (시·도 "전체"도 선택 가능)
+function RegionPicker({ selected, onSelect, onClear }) {
+  const [province, setProvince] = useState(selected?.province || (selected?.type === 'province' ? selected.name : ''));
+  const toRegion = (r) => ({
+    name: r.n,
+    displayName: regionDisplayName(r.n),
+    code: r.c,
+    type: r.t === 'p' ? 'province' : r.t === 'c' ? 'city' : 'municipality',
+    province: r.p || '',
+  });
+
+  if (!province) {
+    const provinces = KOREA_REGIONS.filter((r) => r.t === 'p');
+    return (
+      <div style={{ padding: '0 12px 8px' }}>
+        {onClear && (
+          <button
+            type="button"
+            onClick={onClear}
+            style={{
+              minHeight: 0,
+              margin: '0 0 10px',
+              padding: '6px 0',
+              background: 'transparent',
+              border: 'none',
+              color: KEY_DARK,
+              fontSize: 13,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            지역 선택 해제
+          </button>
+        )}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+          {provinces.map((p) => (
+            <button
+              key={p.c}
+              type="button"
+              onClick={() => setProvince(p.n)}
+              style={{
+                minHeight: 0,
+                padding: '12px 4px',
+                borderRadius: 12,
+                border: '1px solid #E8E8E8',
+                background: selected?.name === p.n ? KEY_LIGHT : '#fff',
+                color: '#1F1F1F',
+                fontSize: 14,
+                fontWeight: 500,
                 cursor: 'pointer',
               }}
             >
-              {Icon && (
-                <Icon
-                  size={14}
-                  stroke={2}
-                  color={isActive ? '#ffffff' : '#1F1F1F'}
-                />
-              )}
-              {cat.label}
+              {regionDisplayName(p.n)}
             </button>
-          );
-        })}
+          ))}
+        </div>
       </div>
+    );
+  }
+
+  const provinceRow = KOREA_REGIONS.find((r) => r.t === 'p' && r.n === province);
+  const subs = KOREA_REGIONS.filter((r) => r.t !== 'p' && r.p === province).sort((a, b) =>
+    a.n.localeCompare(b.n, 'ko'),
+  );
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setProvince('')}
+        className="flex items-center"
+        style={{
+          gap: 4,
+          minHeight: 0,
+          padding: '4px 12px 10px',
+          background: 'transparent',
+          border: 'none',
+          color: '#64748B',
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        <IconChevronLeft size={16} stroke={2} />
+        시·도 다시 고르기
+      </button>
+      {provinceRow && (
+        <SheetOption
+          label={`${regionDisplayName(province)} 전체`}
+          selected={selected?.code === provinceRow.c}
+          onClick={() => onSelect(toRegion(provinceRow))}
+        />
+      )}
+      {subs.map((r) => (
+        <SheetOption
+          key={r.c}
+          label={r.n}
+          selected={selected?.code === r.c}
+          onClick={() => onSelect(toRegion(r))}
+        />
+      ))}
     </div>
   );
 }
@@ -1705,6 +1930,7 @@ const MapScreen = () => {
   const [bounds, setBounds] = useState(null);
   const [mapLevel, setMapLevel] = useState(5);
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [sortKey, setSortKey] = useState(DEFAULT_MAP_SORT);
   const [selectedBundleId, setSelectedBundleId] = useState(null);
 
   // 지도 내 장소 검색 상태
@@ -1908,13 +2134,16 @@ const MapScreen = () => {
       }
     }
 
-    // 추가/업데이트
-    bundles.forEach((bundle) => {
+    // 추가/업데이트 — 정렬 순위가 높은 사진일수록 겹칠 때 위에 보이도록 zIndex 부여
+    const ranked = sortMapBundles(bundles, sortKey);
+    const total = ranked.length;
+    ranked.forEach((bundle, rank) => {
       const id = bundle.bundle_id;
       const isSelected = id === selectedBundleId;
       const isOtherSelected = !!selectedBundleId && !isSelected;
       const innerHtml = buildPinHTML(bundle, { isSelected, isOtherSelected });
       const display = useClustering ? 'none' : '';
+      const zIndex = isSelected ? total + 10 : 3 + (total - rank);
 
       const rpos = posOf(bundle);
 
@@ -1924,6 +2153,7 @@ const MapScreen = () => {
         existing.wrap.style.display = display;
         try {
           existing.overlay.setPosition(new kakao.maps.LatLng(rpos.lat, rpos.lng));
+          existing.overlay.setZIndex(zIndex);
         } catch {
           /* ignore */
         }
@@ -1961,7 +2191,7 @@ const MapScreen = () => {
         content: wrap,
         yAnchor: 1,
         xAnchor: 0.5,
-        zIndex: isSelected ? 5 : 3,
+        zIndex,
         clickable: true,
       });
       overlay.setMap(map);
@@ -2069,7 +2299,7 @@ const MapScreen = () => {
     } catch {
       /* ignore */
     }
-  }, [bundles, selectedBundleId, mapLevel]);
+  }, [bundles, selectedBundleId, mapLevel, sortKey]);
 
   // 3-2) 진입 시 첫 GPS 수신되면 지도를 거기로 1회만 이동
   //   - 사용자가 지도를 직접 옮긴 뒤 GPS 가 다시 갱신돼도 끌려가지 않게 ref 가드.
@@ -2365,6 +2595,7 @@ const MapScreen = () => {
       },
       center,
       category: selectedCategory,
+      sort: sortKey,
     };
     const goto = (regionLabel) =>
       navigate('/map/list', { state: { ...payload, regionLabel } });
@@ -2403,7 +2634,7 @@ const MapScreen = () => {
     } catch {
       goto('');
     }
-  }, [navigate, selectedCategory]);
+  }, [navigate, selectedCategory, sortKey]);
 
   return (
     <div
@@ -2442,9 +2673,14 @@ const MapScreen = () => {
         onRefresh={handleRefresh}
         refreshing={refreshing}
       />
-      <MapCategoryFilter
-        selected={selectedCategory}
-        onChange={setSelectedCategory}
+      <MapFilterBar
+        sort={sortKey}
+        onSortChange={setSortKey}
+        region={searchedRegion}
+        onRegionSelect={handleSelectRegion}
+        onRegionClear={handleSearchClear}
+        category={selectedCategory}
+        onCategoryChange={setSelectedCategory}
       />
       <MapControls
         onMyLocation={handleMyLocation}
