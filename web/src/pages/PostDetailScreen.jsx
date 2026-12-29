@@ -308,6 +308,20 @@ function PostDetailScreen() {
       </header>
 
       {/* 게시물 영역 */}
+      {post.is_text_post ? (
+        <TextPostBody
+          post={post}
+          author={author}
+          onAuthor={goAuthor}
+          onPlace={goPlace}
+          follow={
+            !isAuthor && canFollow ? (
+              <FollowButton following={isFollowing} pending={followPending} onClick={toggleFollow} />
+            ) : null
+          }
+          commentCount={commentCount}
+        />
+      ) : (
       <article style={{ padding: '16px 18px 14px' }}>
         {/* 사진 갤러리 (개수별 적응형 레이아웃) */}
         <div style={{ position: 'relative' }}>
@@ -527,6 +541,7 @@ function PostDetailScreen() {
           />
         </div>
       </article>
+      )}
 
       {/* 댓글 영역 (흰 배경) */}
       <section style={{ background: '#fff', flex: 1 }}>
@@ -561,6 +576,178 @@ function PostDetailScreen() {
         <ReportModal postId={post.id} onClose={() => setShowReport(false)} />
       )}
     </div>
+  );
+}
+
+/**
+ * 글 게시물 상세 — 제목(맨 위) → 본문 → #태그(가볍게) → 작성자(우측 하단).
+ * 장소는 작성자 줄 왼쪽에 작게.
+ */
+function TextPostBody({ post, author, onAuthor, onPlace, follow, commentCount }) {
+  const tags = Array.isArray(post.tags) ? post.tags : [];
+  return (
+    <article style={{ padding: '20px 18px 14px' }}>
+      {post.title && (
+        <h2
+          style={{
+            margin: 0,
+            fontSize: 20,
+            fontWeight: 700,
+            lineHeight: 1.4,
+            letterSpacing: -0.4,
+            color: LJ.textPrimary,
+            wordBreak: 'break-word',
+          }}
+        >
+          {post.title}
+        </h2>
+      )}
+
+      {post.body && (
+        <p
+          style={{
+            margin: post.title ? '12px 0 0' : 0,
+            fontSize: 15,
+            lineHeight: 1.7,
+            color: LJ.textPrimary,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+          }}
+        >
+          {post.body}
+        </p>
+      )}
+
+      {tags.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '2px 8px',
+            marginTop: 14,
+            fontSize: 13.5,
+            fontWeight: 500,
+            color: LJ.textSecondary,
+          }}
+        >
+          {tags.map((t) => (
+            <span key={t}>#{typeof t === 'string' ? t.replace(/^#+/, '') : t}</span>
+          ))}
+        </div>
+      )}
+
+      {/* 작성자 — 우측 하단 (장소는 왼쪽에 작게) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          marginTop: 18,
+        }}
+      >
+        {post.place_name ? (
+          <button
+            type="button"
+            onClick={onPlace}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 3,
+              minWidth: 0,
+              minHeight: 0,
+              padding: 0,
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              fontFamily: LJ.fontStack,
+              fontSize: 12.5,
+              color: LJ.textTertiary,
+            }}
+          >
+            <IconMapPin size={13} stroke={2} style={{ flexShrink: 0 }} />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {post.place_name}
+            </span>
+          </button>
+        ) : (
+          <span />
+        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={onAuthor}
+            aria-label={`${author.nickname || '작성자'} 프로필`}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              minHeight: 0,
+              padding: 0,
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              fontFamily: LJ.fontStack,
+              fontSize: 13,
+              fontWeight: 600,
+              color: LJ.textSecondary,
+            }}
+          >
+            <span
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: '50%',
+                background: LJ.key,
+                color: '#fff',
+                fontSize: 11,
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                overflow: 'hidden',
+                flexShrink: 0,
+              }}
+            >
+              {author.avatar_url ? (
+                <img
+                  src={author.avatar_url}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                />
+              ) : (
+                (author.nickname || '?').slice(0, 1)
+              )}
+            </span>
+            {author.nickname || '작성자'}
+          </button>
+          {follow}
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 18,
+          marginTop: 14,
+          paddingTop: 12,
+          borderTop: `1px solid ${LJ.borderLight}`,
+        }}
+      >
+        <DetailReactionBtn
+          active={false}
+          iconOff={<IconMessageCircle size={20} stroke={2} />}
+          iconOn={<IconMessageCircle size={20} stroke={2} />}
+          count={commentCount}
+          ariaLabel="댓글"
+        />
+      </div>
+    </article>
   );
 }
 
