@@ -282,6 +282,8 @@ export function PostCard({
           <div style={{ display: 'flex', alignItems: 'center' }}>{moreMenu}</div>
         </div>
 
+        <CommentPreview preview={post.comment_preview} count={commentCount} onClick={goPostDetail} />
+
         {showReport && <ReportModal postId={post.id} onClose={() => setShowReport(false)} />}
       </article>
     );
@@ -478,6 +480,8 @@ export function PostCard({
         <div style={{ display: 'flex', alignItems: 'center' }}>{moreMenu}</div>
       </div>
 
+      <CommentPreview preview={post.comment_preview} count={commentCount} onClick={goPostDetail} />
+
       {showReport && (
         <ReportModal postId={post.id} onClose={() => setShowReport(false)} />
       )}
@@ -578,6 +582,55 @@ function AuthorMetaRow({ author = {}, onAuthor, category, place, onPlace, time, 
         </span>
       )}
     </div>
+  );
+}
+
+/**
+ * 댓글 미리보기 1개 — 반응 줄 아래 "닉네임 내용" 한 줄 + (2개 이상이면) "댓글 N개 모두 보기".
+ * 누르면 게시물 상세(댓글)로 이동.
+ */
+function CommentPreview({ preview, count, onClick }) {
+  if (!preview) return null;
+  const text = preview.body || (preview.has_images ? '사진' : '');
+  if (!text) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="댓글 보기"
+      style={{
+        display: 'block',
+        width: '100%',
+        minHeight: 0,
+        marginTop: 6,
+        padding: 0,
+        background: 'transparent',
+        border: 'none',
+        textAlign: 'left',
+        cursor: 'pointer',
+        fontFamily: LJ.fontStack,
+      }}
+    >
+      <span
+        style={{
+          display: 'block',
+          fontSize: 13.5,
+          lineHeight: 1.5,
+          color: LJ.textPrimary,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        <span style={{ fontWeight: 600, marginRight: 6 }}>{preview.nickname}</span>
+        <span style={{ color: preview.body ? LJ.textPrimary : LJ.textSecondary }}>{text}</span>
+      </span>
+      {count > 1 && (
+        <span style={{ display: 'block', marginTop: 2, fontSize: 13, color: LJ.textTertiary }}>
+          댓글 {count}개 모두 보기
+        </span>
+      )}
+    </button>
   );
 }
 

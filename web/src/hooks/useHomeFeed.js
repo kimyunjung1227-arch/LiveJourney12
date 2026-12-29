@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../utils/supabaseClient';
 import { normalizePostRow, mapCategoryToLj } from './ljPostsMapping';
 import { getFreshnessTier } from '../components/lj/tokens';
+import { fetchProfilesByIdsSupabase } from '../api/profilesSupabase';
 
 const PAGE_SIZE = 20;
 
@@ -162,6 +163,18 @@ export function useHomeFeed(selectedCategory = 'all') {
             ),
           );
         });
+
+        // 3차: 댓글 미리보기 1개 — 백그라운드로 받아 패치 (블로킹 X)
+        void fetchCommentPreviews(filtered).then((previewById) => {
+          if (!previewById || previewById.size === 0) return;
+          setPosts((prev) =>
+            prev.map((p) =>
+              previewById.has(String(p.id))
+                ? { ...p, comment_preview: previewById.get(String(p.id)) }
+                : p,
+            ),
+          );
+        });
       } catch (e) {
         setError(e);
         if (reset) setPosts([]);
@@ -202,7 +215,12 @@ export function useHomeFeed(selectedCategory = 'all') {
         setPosts((prev) =>
           prev.map((x) =>
             sameId(x)
-              ? { ...x, ...scored, author: { ...scored.author, post_count: x.author?.post_count } }
+              ? {
+                  ...x,
+                  ...scored,
+                  author: { ...scored.author, post_count: x.author?.post_count },
+                  comment_preview: x.comment_preview,
+                }
               : x,
           ),
         );
@@ -322,4 +340,59 @@ async function enrichWithAuthorPostCount(rows) {
     ...r,
     author: { ...r.author, post_count: map.get(r.author_id) ?? 0 },
   }));
+}
+
+/**
+ * 피드 카드용 댓글 미리보기 — 게시물마다 가장 최근 최상위 댓글 1개.
+ * 댓글 있는 게시물만 한 번에 조회하고, 작성자 이름은 profiles 우선.
+ * 반환: Map<postId, { id, nickname, body, has_images }>
+ */
+async function fetchCommentPreviews(rows) {
+  const ids = (rows || [])
+    .filter((r) => (r.comment_count ?? 0) > 0)
+    .map((r) => String(r.id));
+  if (ids.length === 0) return new Map();
+  try {
+    const { data, error } = await supabase
+      .from('post_comments')
+      .select('id, post_id, user_id, username, content, images, created_at')
+      .in('post_id', ids)
+      .is('parent_comment_id', null)
+      .order('created_at', { ascending: false })
+      .limit(Math.min(400, ids.length * 10));
+    if (error || !Array.isArray(data)) return new Map();
+
+    const latest = new Map();
+    data.forEach((c) => {
+      const pid = String(c.post_id);
+      if (!latest.has(pid)) latest.set(pid, c);
+    });
+
+    const authorIds = [...new Set([...latest.values()].map((c) => c.user_id).filter(Boolean))];
+    const nameById = new Map();
+    if (authorIds.length > 0) {
+      try {
+        const profiles = await fetchProfilesByIdsSupabase(authorIds);
+        profiles.forEach((p) => {
+          const n = typeof p?.username === 'string' ? p.username.trim() : '';
+          if (p?.id && n) nameById.set(String(p.id), n);
+        });
+      } catch (_) {
+        // 이름은 댓글 행의 username 으로 폴백
+      }
+    }
+
+    const out = new Map();
+    latest.forEach((c, pid) => {
+      out.set(pid, {
+        id: c.id,
+        nickname: nameById.get(String(c.user_id)) || c.username || '여행자',
+        body: typeof c.content === 'string' ? c.content.trim() : '',
+        has_images: Array.isArray(c.images) && c.images.length > 0,
+      });
+    });
+    return out;
+  } catch (_) {
+    return new Map();
+  }
 }
